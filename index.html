@@ -79,7 +79,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos <span onclick="registerDevEasterEgg()" class="select-none">Técnicos</span></h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.3</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.5</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
@@ -115,18 +115,11 @@
         <button onclick="setTypeFilter('excel')" id="flt-excel" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">📊 Excel</button>
       </div>
 
-      <!-- Selectores en grilla estricta 50%/50% -->
-      <div class="flex items-center gap-2 w-full max-w-full overflow-hidden">
-        <div class="w-0 flex-1 min-w-0">
-          <select id="area-filter" onchange="onAreaChange()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-            <option value="all">🏭 Todas las áreas</option>
-          </select>
-        </div>
-        <div class="w-0 flex-1 min-w-0">
-          <select id="section-filter" onchange="render()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-            <option value="all">📁 Todas las carpetas</option>
-          </select>
-        </div>
+      <!-- Selector de Área a ancho completo -->
+      <div class="w-full overflow-hidden">
+        <select id="area-filter" onchange="onAreaChange()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+          <option value="all">🏭 Todas las áreas</option>
+        </select>
       </div>
 
       <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/70">
@@ -311,7 +304,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.3';
+    const APP_VERSION = '1.3.5';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -321,7 +314,7 @@
     }
 
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkWIfDrqlC1jmWubarSD5HP1Xuc9pwV5xiEjIc4MZla3CzyzhD-oKOTQofWiKkVxKeJg/exec';
-    const STORAGE_KEY = 'planos_qr_state_v3';
+    const STORAGE_KEY = 'planos_qr_state_v5';
 
     let state = {
       items: [],
@@ -348,7 +341,6 @@
 
     function showToast(msg) {
       const t = document.getElementById('toast');
-      if (!t) return;
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(t._tm);
@@ -357,25 +349,32 @@
 
     function closeModal(id) {
       const m = document.getElementById(id);
-      if (!m) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
     }
 
+    // --- EASTER EGG OCULTO (10 TOQUES EN "TÉCNICOS") ---
     let devTapCount = 0;
-    let devTapTimer = null;
+    let devTapResetTimer = null;
+
     function registerDevEasterEgg() {
       devTapCount++;
-      clearTimeout(devTapTimer);
-      devTapTimer = setTimeout(() => { devTapCount = 0; }, 2500);
+      clearTimeout(devTapResetTimer);
       if (devTapCount >= 10) {
         devTapCount = 0;
         const m = document.getElementById('dev-easter-modal');
-        m.classList.remove('hidden');
-        m.classList.add('flex');
+        if (m) {
+          m.classList.remove('hidden');
+          m.classList.add('flex');
+        }
+        return;
       }
+      devTapResetTimer = setTimeout(() => {
+        devTapCount = 0;
+      }, 2500);
     }
 
+    // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
     async function checkAppUpdate(manual = false) {
       if (!navigator.onLine) {
         if (manual) showToast('⚠️ Sin conexión a internet');
@@ -424,13 +423,11 @@
       });
     }
 
-    // --- DETECCIÓN GLOBAL DE TIPO (ELÉCTRICO VS MECÁNICO VS EXCEL) ---
-    function isExcelItem(item) {
-      return item && (item.kind === 'excel' || /\.(xlsx|xls|csv)$/i.test(item.name || ''));
-    }
-
+    // --- DETECCIÓN DE TIPO (EXCEL VS ELÉCTRICO VS MECÁNICO) ---
     function detectType(item) {
-      if (isExcelItem(item)) return 'excel';
+      if (item.kind === 'excel' || /\.(xlsx|xls|xlsm|ods|csv)$/i.test(item.name || '')) {
+        return 'excel';
+      }
       const haystack = ((item.section || '') + ' ' + (item.name || '')).toLowerCase();
       if (/el[eé]ctric|elec\b|^el[-_]|tablero|\bplc\b|potencia|variador|control/i.test(haystack)) {
         return 'electrico';
@@ -454,41 +451,22 @@
 
     function updateFilterDropdowns() {
       const areaSel = document.getElementById('area-filter');
-      const secSel = document.getElementById('section-filter');
+      if (!areaSel) return;
       const prevArea = areaSel.value;
-      const prevSec = secSel.value;
 
       const areas = [...new Set(state.items.map(it => (it.section || 'General').split(' / ')[0].trim()))].sort();
       areaSel.innerHTML = '<option value="all">🏭 Todas las áreas</option>' +
         areas.map(a => `<option value="${a}">${a}</option>`).join('');
       if (areas.includes(prevArea)) areaSel.value = prevArea;
-
-      const selectedArea = areaSel.value;
-      const sections = [...new Set(state.items
-        .filter(it => selectedArea === 'all' || (it.section || '').split(' / ')[0].trim() === selectedArea)
-        .map(it => it.section || 'General')
-      )].sort();
-
-      const formatOptionLabel = (str, maxLen = 20) => {
-        if (str.length <= maxLen) return str;
-        return '…' + str.slice(str.length - (maxLen - 1));
-      };
-
-      secSel.innerHTML = '<option value="all">📁 Carpetas</option>' +
-        sections.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${formatOptionLabel(s)}</option>`).join('');
-      if (sections.includes(prevSec)) secSel.value = prevSec;
     }
 
     function onAreaChange() {
-      document.getElementById('section-filter').value = 'all';
-      updateFilterDropdowns();
       render();
     }
 
     function getFilteredItems() {
       const q = document.getElementById('search-input').value.trim().toLowerCase();
       const areaVal = document.getElementById('area-filter').value;
-      const secVal = document.getElementById('section-filter').value;
 
       document.getElementById('clear-search').classList.toggle('hidden', !q);
 
@@ -497,7 +475,6 @@
         if (typeFilter !== 'all' && t !== typeFilter) return false;
         const rootArea = (it.section || 'General').split(' / ')[0].trim();
         if (areaVal !== 'all' && rootArea !== areaVal) return false;
-        if (secVal !== 'all' && (it.section || 'General') !== secVal) return false;
         if (q) {
           const blob = `${it.name} ${it.section} ${t}`.toLowerCase();
           if (!blob.includes(q)) return false;
@@ -573,31 +550,29 @@
         const subFoldersHtml = childKeys.map(k => renderTreeNode(node.children[k], depth + 1, forceOpen)).join('');
         const filesHtml = files.map(it => {
           const t = detectType(it);
-          const isXls = t === 'excel';
-          const badge = isXls
+          const isExcel = t === 'excel';
+          const badge = isExcel
             ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">📊 EXCEL</span>'
             : (t === 'electrico'
               ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
               : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>');
-          const cleanName = it.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '');
-          const openAction = isXls ? `openExcel('${it.id}')` : `openPDF('${it.id}')`;
-          const openBtnLabel = isXls ? '📊 Ver Tabla' : '👁️ Ver Plano';
-          const openBtnClass = isXls
-            ? 'px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition'
-            : 'px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition';
+
+          const cleanName = it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+          const openAction = isExcel
+            ? `<button onclick="openExcel('${it.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">📊 Ver Tabla</button>`
+            : `<button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">👁️ Ver Plano</button>`;
+
           return `
             <div class="bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-1.5">
               <div class="flex items-start sm:items-center gap-2 min-w-0">
                 ${badge}
                 <div class="min-w-0">
-                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">${isXls ? '📗' : '📄'} ${cleanName}</div>
+                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">${isExcel ? '📗' : '📄'} ${cleanName}</div>
                   <div class="text-[10px] text-slate-500">Actualizado: ${it.updated || '—'}</div>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                <button onclick="${openAction}" class="${openBtnClass}">
-                  ${openBtnLabel}
-                </button>
+                ${openAction}
                 <button onclick="openSingleQR('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
                   📱 QR
                 </button>
@@ -654,7 +629,7 @@
       container.innerHTML = rootKeys.map(k => renderTreeNode(tree.children[k], 0, forceOpen)).join('');
     }
 
-    // --- CONEXIÓN CON GOOGLE APPS SCRIPT (FETCH + JSONP HÍBRIDO) ---
+    // --- CONEXIÓN CON GOOGLE APPS SCRIPT ---
     function fetchAppsScriptJSONP(params = {}, timeoutMs = 45000) {
       return new Promise((resolve, reject) => {
         const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
@@ -682,7 +657,7 @@
         script.src = url.toString();
         script.onerror = () => {
           cleanup();
-          reject(new Error('No se pudo conectar con Google Apps Script (revisa implementación/permisos)'));
+          reject(new Error('No se pudo conectar con Google Apps Script'));
         };
         document.head.appendChild(script);
       });
@@ -782,7 +757,7 @@
       const item = state.items.find(x => x.id === id);
       if (!item) return;
       currentQRItem = item;
-      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '');
+      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
       document.getElementById('qr-plan-section').textContent = item.section;
 
       const box = document.getElementById('qr-single-box');
@@ -803,7 +778,7 @@
       const canvas = document.querySelector('#qr-single-box canvas');
       if (!canvas || !currentQRItem) return;
       const a = document.createElement('a');
-      a.download = `QR_${currentQRItem.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}.png`;
+      a.download = `QR_${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}.png`;
       a.href = canvas.toDataURL('image/png');
       a.click();
     }
@@ -811,7 +786,7 @@
     function printSingleQR() {
       if (!currentQRItem) return;
       const sel = document.getElementById('batch-folder-select');
-      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}</option>`;
+      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</option>`;
       document.getElementById('batch-count-badge').textContent = '1 QR';
 
       const area = document.getElementById('print-area');
@@ -822,7 +797,7 @@
       qDiv.className = 'flex justify-center mb-2';
       card.appendChild(qDiv);
       new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
-      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
+      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
       area.appendChild(card);
       closeModal('qr-modal');
       const bm = document.getElementById('batch-modal');
@@ -849,7 +824,6 @@
 
       const sortedPaths = [...folderPaths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const sel = document.getElementById('batch-folder-select');
-      const activeSec = document.getElementById('section-filter').value;
       const activeArea = document.getElementById('area-filter').value;
 
       sel.innerHTML =
@@ -859,9 +833,7 @@
           return `<option value="${p}">📁 ${p} (${cnt})</option>`;
         }).join('');
 
-      if (activeSec !== 'all' && sortedPaths.includes(activeSec)) {
-        sel.value = activeSec;
-      } else if (activeArea !== 'all' && sortedPaths.includes(activeArea)) {
+      if (activeArea !== 'all' && sortedPaths.includes(activeArea)) {
         sel.value = activeArea;
       } else if (sortedPaths.length) {
         sel.value = sortedPaths[0];
@@ -899,10 +871,108 @@
         card.appendChild(qDiv);
         new QRCode(qDiv, { text: getPlanPermanentUrl(it), width: 115, height: 115, correctLevel: QRCode.CorrectLevel.L });
         const meta = document.createElement('div');
-        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
+        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
         card.appendChild(meta);
         area.appendChild(card);
       });
+    }
+
+    // --- VISOR EXCEL NATIVO CON BUSCADOR Y SELECTOR DE HOJAS ---
+    let currentExcelSheets = {};
+
+    async function openExcel(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('excel-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('excel-title').textContent = item.name.replace(/\.(xlsx|xls|xlsm|ods|csv)$/i, '');
+      document.getElementById('excel-subtitle').textContent = `${item.section} • Descargando hoja de cálculo...`;
+      document.getElementById('excel-external-link').href = getPlanPermanentUrl(item);
+      document.getElementById('excel-toolbar').classList.add('hidden');
+      document.getElementById('excel-toolbar').classList.remove('flex');
+      document.getElementById('excel-search').value = '';
+      document.getElementById('excel-body').innerHTML = `
+        <div class="text-center py-12 space-y-2">
+          <div class="text-3xl animate-spin">⚙️</div>
+          <p class="text-xs text-slate-400">Cargando tabla Excel...</p>
+        </div>`;
+
+      try {
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
+        if (res.error || !res.data) throw new Error(res.error || 'No se pudo leer el archivo Excel');
+
+        const binary = atob(res.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const wb = XLSX.read(bytes, { type: 'array' });
+        const sheets = {};
+        wb.SheetNames.forEach(name => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+          sheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
+        });
+
+        currentExcelSheets = sheets;
+        const sheetNames = Object.keys(sheets);
+        if (!sheetNames.length) throw new Error('El archivo Excel no contiene filas con datos');
+
+        document.getElementById('excel-subtitle').textContent = `${item.section} • ${sheetNames.length} hoja${sheetNames.length === 1 ? '' : 's'}`;
+        const sel = document.getElementById('excel-sheet-select');
+        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+
+        const tb = document.getElementById('excel-toolbar');
+        tb.classList.remove('hidden');
+        tb.classList.add('flex');
+        renderExcelTable();
+      } catch (err) {
+        document.getElementById('excel-subtitle').textContent = item.section;
+        document.getElementById('excel-body').innerHTML = `
+          <div class="text-center py-10 space-y-3">
+            <div class="text-3xl">⚠️</div>
+            <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
+            <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>
+          </div>`;
+      }
+    }
+
+    function renderExcelTable() {
+      const sheetName = document.getElementById('excel-sheet-select').value;
+      const rows = currentExcelSheets[sheetName] || [];
+      const q = (document.getElementById('excel-search').value || '').trim().toLowerCase();
+      const body = document.getElementById('excel-body');
+
+      if (!rows.length) {
+        body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Hoja sin datos.</div>';
+        return;
+      }
+
+      const headers = rows[0];
+      const dataRows = rows.slice(1).filter(r => {
+        if (!q) return true;
+        return r.some(cell => String(cell).toLowerCase().includes(q));
+      });
+
+      document.getElementById('excel-count-badge').textContent = `${dataRows.length} fila${dataRows.length === 1 ? '' : 's'}`;
+      const maxShow = 400;
+      const visible = dataRows.slice(0, maxShow);
+
+      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 bg-slate-900 border-b border-slate-800 whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
+      const trHtml = visible.map(r => {
+        const tds = headers.map((_, idx) => `<td class="px-3 py-2 text-xs text-slate-200 border-b border-slate-800/60 whitespace-nowrap">${String(r[idx] ?? '')}</td>`).join('');
+        return `<tr class="hover:bg-slate-800/40">${tds}</tr>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="min-w-full border-collapse">
+            <thead><tr>${thHtml}</tr></thead>
+            <tbody>${trHtml || `<tr><td colspan="${headers.length}" class="text-center text-xs text-slate-500 py-6">Sin coincidencias para "${q}"</td></tr>`}</tbody>
+          </table>
+        </div>
+        ${dataRows.length > maxShow ? `<p class="text-[11px] text-slate-500 text-center mt-2">Mostrando las primeras ${maxShow} de ${dataRows.length} filas. Usa el buscador para filtrar exacto.</p>` : ''}`;
     }
 
     // --- VISOR PDF PANTALLA COMPLETA NATIVA CON RENDER VECTORIAL HD ---
@@ -1403,102 +1473,6 @@
       await deferredPrompt.userChoice;
       deferredPrompt = null;
       document.getElementById('install-pwa-btn').classList.add('hidden');
-    }
-
-    // --- VISOR EXCEL NATIVO (DESDE CARPETA RAÍZ) ---
-    let currentExcelSheets = {};
-
-    async function openExcel(id) {
-      const item = state.items.find(x => x.id === id);
-      if (!item) return;
-
-      const modal = document.getElementById('excel-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-
-      document.getElementById('excel-title').textContent = item.name.replace(/\.(xlsx|xls|csv)$/i, '');
-      document.getElementById('excel-subtitle').textContent = item.section;
-      document.getElementById('excel-external-link').href = getPlanPermanentUrl(item);
-      document.getElementById('excel-search').value = '';
-
-      const toolbar = document.getElementById('excel-toolbar');
-      const body = document.getElementById('excel-body');
-      toolbar.classList.add('hidden');
-      toolbar.classList.remove('flex');
-      body.innerHTML = `
-        <div class="text-center py-12 space-y-2">
-          <div class="text-3xl animate-spin">⚙️</div>
-          <p class="text-xs text-slate-400">Descargando archivo Excel desde Drive...</p>
-        </div>`;
-
-      try {
-        const res = await fetchAppsScript({ fileId: item.id }, 45000);
-        if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo Excel');
-
-        const binary = atob(res.data);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-        const wb = XLSX.read(bytes, { type: 'array' });
-        currentExcelSheets = {};
-        wb.SheetNames.forEach(name => {
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
-          currentExcelSheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
-        });
-
-        const sheetNames = Object.keys(currentExcelSheets);
-        if (!sheetNames.length) throw new Error('El archivo Excel está vacío');
-
-        const sel = document.getElementById('excel-sheet-select');
-        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
-        toolbar.classList.remove('hidden');
-        toolbar.classList.add('flex');
-        renderExcelTable();
-      } catch (err) {
-        body.innerHTML = `
-          <div class="text-center py-10 space-y-3">
-            <div class="text-3xl">⚠️</div>
-            <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
-            <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>
-          </div>`;
-      }
-    }
-
-    function renderExcelTable() {
-      const sheetName = document.getElementById('excel-sheet-select').value;
-      const rows = currentExcelSheets[sheetName] || [];
-      const q = (document.getElementById('excel-search').value || '').trim().toLowerCase();
-      const body = document.getElementById('excel-body');
-
-      if (!rows.length) {
-        body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Hoja sin datos.</div>';
-        return;
-      }
-
-      const headers = rows[0];
-      const dataRows = rows.slice(1).filter(r => {
-        if (!q) return true;
-        return r.some(cell => String(cell).toLowerCase().includes(q));
-      });
-
-      document.getElementById('excel-count-badge').textContent = `${dataRows.length} fila${dataRows.length === 1 ? '' : 's'}`;
-      const maxShow = 400;
-      const visible = dataRows.slice(0, maxShow);
-
-      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 bg-slate-900 border-b border-slate-800 whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
-      const trHtml = visible.map(r => {
-        const tds = headers.map((_, idx) => `<td class="px-3 py-2 text-xs text-slate-200 border-b border-slate-800/60 whitespace-nowrap">${String(r[idx] ?? '')}</td>`).join('');
-        return `<tr class="hover:bg-slate-800/40">${tds}</tr>`;
-      }).join('');
-
-      body.innerHTML = `
-        <div class="overflow-x-auto rounded-xl border border-slate-800">
-          <table class="min-w-full border-collapse">
-            <thead><tr>${thHtml}</tr></thead>
-            <tbody>${trHtml || `<tr><td colspan="${headers.length}" class="text-center text-xs text-slate-500 py-6">Sin coincidencias para "${q}"</td></tr>`}</tbody>
-          </table>
-        </div>
-        ${dataRows.length > maxShow ? `<p class="text-[11px] text-slate-500 text-center mt-2">Mostrando las primeras ${maxShow} de ${dataRows.length} filas. Usa el buscador para filtrar.</p>` : ''}`;
     }
 
     updateFilterDropdowns();
