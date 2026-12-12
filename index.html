@@ -64,7 +64,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.2.2</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.2.7</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
@@ -76,9 +76,6 @@
         </button>
         <button onclick="openScriptUrlModal()" title="Configurar URL de Google Apps Script" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
           🔗
-        </button>
-        <button onclick="openPartsModal()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1.5">
-          📦 <span>Repuestos</span>
         </button>
         <button onclick="openBatchPrintModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-amber-500/20">
           🖨️ <span>Hoja QR</span>
@@ -94,7 +91,7 @@
     <section class="card-glow rounded-2xl p-3.5 space-y-3 w-full overflow-hidden">
       <div class="relative w-full">
         <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
-        <input id="search-input" type="text" oninput="render()" placeholder="Buscar plano, máquina, código o carpeta..." class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl pl-10 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
+        <input id="search-input" type="text" oninput="render()" placeholder="Buscar plano, repuesto, máquina, código o carpeta..." class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl pl-10 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
         <button id="clear-search" onclick="document.getElementById('search-input').value=''; render();" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
       </div>
 
@@ -103,6 +100,7 @@
         <button onclick="setTypeFilter('all')" id="flt-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0">Todos</button>
         <button onclick="setTypeFilter('electrico')" id="flt-electrico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">⚡ Eléctrico</button>
         <button onclick="setTypeFilter('mecanico')" id="flt-mecanico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">⚙️ Mecánico</button>
+        <button onclick="setTypeFilter('excel')" id="flt-excel" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">📊 Excel</button>
       </div>
 
       <!-- Selectores en grilla estricta 50%/50% -->
@@ -120,7 +118,7 @@
       </div>
 
       <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/70">
-        <span id="counter-label">0 planos</span>
+        <span id="counter-label">0 archivos</span>
         <button onclick="toggleAllFolders()" id="toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-semibold">📂 Expandir todas</button>
       </div>
     </section>
@@ -215,6 +213,36 @@
     </div>
   </div>
 
+  <!-- Modal Visor Excel Nativo -->
+  <div id="excel-modal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 hidden flex-col p-2 sm:p-5">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg">📊</span>
+          <div class="min-w-0">
+            <h3 id="excel-title" class="font-bold text-white text-sm truncate">Archivo Excel</h3>
+            <p id="excel-subtitle" class="text-[11px] text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <a id="excel-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">Drive ↗</a>
+          <button onclick="closeModal('excel-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+
+      <div id="excel-toolbar" class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 hidden flex-wrap items-center gap-2 shrink-0">
+        <div class="relative flex-1 min-w-[180px]">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+          <input id="excel-search" type="text" oninput="renderExcelTable()" placeholder="Buscar código, repuesto, máquina, valor..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <select id="excel-sheet-select" onchange="renderExcelTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 max-w-[170px]"></select>
+        <span id="excel-count-badge" class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 filas</span>
+      </div>
+
+      <div id="excel-body" class="flex-1 overflow-auto bg-[#060911] p-2 sm:p-3"></div>
+    </div>
+  </div>
+
   <!-- Modal Etiqueta QR Individual -->
   <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
@@ -259,60 +287,6 @@
     </div>
   </div>
 
-  <!-- Modal Catálogo / Excel de Repuestos -->
-  <div id="parts-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex-col p-2 sm:p-5">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
-      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="text-lg">📦</span>
-          <div class="min-w-0">
-            <h3 class="font-bold text-white text-sm truncate">Repuestos & Valores de Máquinas</h3>
-            <p id="parts-subtitle" class="text-[11px] text-slate-400 truncate">Sin archivo vinculado aún</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <button onclick="refreshPartsFromFolder()" title="Actualizar Excel desde la carpeta de Drive" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">🔄</button>
-          <button onclick="togglePartsConfig()" title="Configurar carpeta o archivo Excel" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">⚙️</button>
-          <a id="parts-drive-btn" href="https://drive.google.com/drive/folders/1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo?usp=sharing" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">Carpeta ↗</a>
-          <button onclick="closeModal('parts-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
-        </div>
-      </div>
-
-      <!-- Panel de Configuración -->
-      <div id="parts-config-panel" class="p-3.5 bg-slate-950/95 border-b border-slate-800 space-y-3 shrink-0 hidden">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <label class="text-[11px] font-bold text-sky-300 block">1. Cargar archivo Excel local (.xlsx, .xls, .csv):</label>
-            <label class="w-full py-2 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
-              📂 Seleccionar Excel desde dispositivo
-              <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="handlePartsExcelUpload(this.files[0])">
-            </label>
-          </div>
-          <div class="space-y-1.5">
-            <label class="text-[11px] font-bold text-amber-300 block">2. Enlace de Carpeta o Archivo en Google Drive:</label>
-            <div class="flex gap-1.5">
-              <input id="parts-url-input" type="url" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
-              <button onclick="savePartsUrl()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs shrink-0">Guardar</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Buscador y Selector de Hojas -->
-      <div id="parts-toolbar" class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 hidden flex-wrap items-center gap-2 shrink-0">
-        <div class="relative flex-1 min-w-[180px]">
-          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
-          <input id="parts-search" type="text" oninput="renderPartsTable()" placeholder="Buscar código, repuesto, máquina, medida..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
-        </div>
-        <select id="parts-sheet-select" onchange="renderPartsTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 max-w-[160px]"></select>
-        <span id="parts-count-badge" class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 filas</span>
-      </div>
-
-      <!-- Vista de Tabla / Visor Embebido -->
-      <div id="parts-body" class="flex-1 overflow-auto bg-[#060911] p-2 sm:p-3"></div>
-    </div>
-  </div>
-
   <!-- Banner de Nueva Versión Disponible -->
   <div id="update-banner" class="fixed bottom-4 left-4 right-4 z-50 max-w-md mx-auto px-4 py-3 rounded-2xl bg-slate-900/95 border border-amber-500/60 shadow-2xl hidden items-center justify-between gap-3">
     <div class="min-w-0">
@@ -328,7 +302,7 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
-    const APP_VERSION = '1.2.4';
+    const APP_VERSION = '1.2.7';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -454,8 +428,13 @@
       });
     }
 
-    // --- DETECCIÓN GLOBAL DE TIPO (ELÉCTRICO VS MECÁNICO) ---
+    // --- DETECCIÓN GLOBAL DE TIPO (ELÉCTRICO VS MECÁNICO VS EXCEL) ---
+    function isExcelItem(item) {
+      return item && (item.kind === 'excel' || /\.(xlsx|xls|csv)$/i.test(item.name || ''));
+    }
+
     function detectType(item) {
+      if (isExcelItem(item)) return 'excel';
       const haystack = ((item.section || '') + ' ' + (item.name || '')).toLowerCase();
       if (/el[eé]ctric|elec\b|^el[-_]|tablero|\bplc\b|potencia|variador|control/i.test(haystack)) {
         return 'electrico';
@@ -465,8 +444,9 @@
 
     function setTypeFilter(t) {
       typeFilter = t;
-      ['all', 'electrico', 'mecanico'].forEach(k => {
+      ['all', 'electrico', 'mecanico', 'excel'].forEach(k => {
         const btn = document.getElementById('flt-' + k);
+        if (!btn) return;
         if (k === t) {
           btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0';
         } else {
@@ -597,21 +577,30 @@
         const subFoldersHtml = childKeys.map(k => renderTreeNode(node.children[k], depth + 1, forceOpen)).join('');
         const filesHtml = files.map(it => {
           const t = detectType(it);
-          const badge = t === 'electrico'
-            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
-            : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>';
+          const isXls = t === 'excel';
+          const badge = isXls
+            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">📊 EXCEL</span>'
+            : (t === 'electrico'
+              ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
+              : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>');
+          const cleanName = it.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '');
+          const openAction = isXls ? `openExcel('${it.id}')` : `openPDF('${it.id}')`;
+          const openBtnLabel = isXls ? '📊 Ver Tabla' : '👁️ Ver Plano';
+          const openBtnClass = isXls
+            ? 'px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition'
+            : 'px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition';
           return `
             <div class="bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-1.5">
               <div class="flex items-start sm:items-center gap-2 min-w-0">
                 ${badge}
                 <div class="min-w-0">
-                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">📄 ${it.name.replace(/\.pdf$/i, '')}</div>
+                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">${isXls ? '📗' : '📄'} ${cleanName}</div>
                   <div class="text-[10px] text-slate-500">Actualizado: ${it.updated || '—'}</div>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                <button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
-                  👁️ Ver Plano
+                <button onclick="${openAction}" class="${openBtnClass}">
+                  ${openBtnLabel}
                 </button>
                 <button onclick="openSingleQR('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
                   📱 QR
@@ -646,18 +635,18 @@
       const filtered = getFilteredItems();
       const q = document.getElementById('search-input').value.trim();
 
-      document.getElementById('counter-label').textContent = `${filtered.length} plano${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('counter-label').textContent = `${filtered.length} archivo${filtered.length === 1 ? '' : 's'}`;
       document.getElementById('toggle-folders-btn').textContent = allExpanded ? '📁 Contraer todas' : '📂 Expandir todas';
 
       if (state.lastSync) {
-        document.getElementById('sync-status').textContent = `${state.items.length} planos • Sync ${state.lastSync}`;
+        document.getElementById('sync-status').textContent = `${state.items.length} archivos • Sync ${state.lastSync}`;
       }
 
       if (!filtered.length) {
         container.innerHTML = `
           <div class="card-glow rounded-2xl p-8 text-center space-y-2">
             <div class="text-3xl">📭</div>
-            <p class="text-sm font-bold text-slate-200">No se encontraron planos</p>
+            <p class="text-sm font-bold text-slate-200">No se encontraron archivos</p>
             <p class="text-xs text-slate-400">${state.items.length ? 'Prueba limpiar los filtros o cambiar la búsqueda.' : 'Desliza hacia abajo para sincronizar con Google Drive.'}</p>
           </div>`;
         return;
@@ -734,12 +723,10 @@
         saveState();
         updateFilterDropdowns();
         render();
-        if (!silent) showToast(`✅ ${state.items.length} planos actualizados`);
-        // Precarga silenciosa del Excel de repuestos en segundo plano
-        fetchPartsFromDrive(false).catch(() => {});
+        if (!silent) showToast(`✅ ${state.items.length} archivos actualizados`);
       } catch (err) {
         document.getElementById('sync-status').textContent = state.items.length
-          ? `Modo sin conexión • ${state.items.length} planos`
+          ? `Modo sin conexión • ${state.items.length} archivos`
           : 'Sin conexión a Drive';
         if (!silent) showToast('❌ ' + err.message);
       }
@@ -755,6 +742,7 @@
 
       window.addEventListener('touchstart', (e) => {
         if (!document.getElementById('pdf-modal').classList.contains('hidden')) return;
+        if (!document.getElementById('excel-modal').classList.contains('hidden')) return;
         if (window.scrollY <= 2 && e.touches.length === 1) {
           startY = e.touches[0].clientY;
           pulling = true;
@@ -798,7 +786,7 @@
       const item = state.items.find(x => x.id === id);
       if (!item) return;
       currentQRItem = item;
-      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.pdf$/i, '');
+      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '');
       document.getElementById('qr-plan-section').textContent = item.section;
 
       const box = document.getElementById('qr-single-box');
@@ -819,7 +807,7 @@
       const canvas = document.querySelector('#qr-single-box canvas');
       if (!canvas || !currentQRItem) return;
       const a = document.createElement('a');
-      a.download = `QR_${currentQRItem.name.replace(/\.pdf$/i, '')}.png`;
+      a.download = `QR_${currentQRItem.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}.png`;
       a.href = canvas.toDataURL('image/png');
       a.click();
     }
@@ -827,7 +815,7 @@
     function printSingleQR() {
       if (!currentQRItem) return;
       const sel = document.getElementById('batch-folder-select');
-      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.pdf$/i, '')}</option>`;
+      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}</option>`;
       document.getElementById('batch-count-badge').textContent = '1 QR';
 
       const area = document.getElementById('print-area');
@@ -838,7 +826,7 @@
       qDiv.className = 'flex justify-center mb-2';
       card.appendChild(qDiv);
       new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
-      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.pdf$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
+      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
       area.appendChild(card);
       closeModal('qr-modal');
       const bm = document.getElementById('batch-modal');
@@ -849,7 +837,7 @@
 
     function openBatchPrintModal() {
       if (!state.items.length) {
-        showToast('No hay planos cargados para generar QR');
+        showToast('No hay archivos cargados para generar QR');
         return;
       }
 
@@ -903,7 +891,7 @@
       area.innerHTML = '';
 
       if (!items.length) {
-        area.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-8">No hay planos en esta selección.</div>`;
+        area.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-8">No hay archivos en esta selección.</div>`;
         return;
       }
 
@@ -915,7 +903,7 @@
         card.appendChild(qDiv);
         new QRCode(qDiv, { text: getPlanPermanentUrl(it), width: 115, height: 115, correctLevel: QRCode.CorrectLevel.L });
         const meta = document.createElement('div');
-        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.pdf$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
+        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.(pdf|xlsx|xls|csv)$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
         card.appendChild(meta);
         area.appendChild(card);
       });
@@ -1034,7 +1022,6 @@
         await fitAndRenderPDF();
         showSwipeBadge();
 
-        // Indexa texto en segundo plano para búsquedas (ej: KM1)
         pdfState.textCache = [];
         for (let p = 1; p <= pdfState.doc.numPages; p++) {
           const page = await pdfState.doc.getPage(p);
@@ -1422,213 +1409,70 @@
       document.getElementById('install-pwa-btn').classList.add('hidden');
     }
 
-    // --- VISOR DE EXCEL DE REPUESTOS (CONECTADO A CARPETA DE DRIVE) ---
-    const DEFAULT_PARTS_FOLDER_URL = 'https://drive.google.com/drive/folders/1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo?usp=sharing';
-    const DEFAULT_PARTS_FOLDER_ID = '1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo';
-    const PARTS_STORAGE_KEY = 'planos_parts_excel_v3';
-    let partsData = {
-      fileName: '',
-      driveUrl: DEFAULT_PARTS_FOLDER_URL,
-      sheets: {},
-      lastFetched: 0
-    };
+    // --- VISOR EXCEL NATIVO (DESDE CARPETA RAÍZ) ---
+    let currentExcelSheets = {};
 
-    try {
-      const savedParts = JSON.parse(localStorage.getItem(PARTS_STORAGE_KEY) || '{}');
-      if (savedParts && typeof savedParts === 'object') {
-        partsData = Object.assign(partsData, savedParts);
-      }
-      if (!partsData.driveUrl) partsData.driveUrl = DEFAULT_PARTS_FOLDER_URL;
-    } catch (e) {}
+    async function openExcel(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
 
-    function extractDriveIdFromUrl(url) {
-      const str = String(url || '').trim();
-      const byPath = str.match(/\/(?:folders|d)\/([-\w]{20,})/);
-      if (byPath) return byPath[1];
-      const byParam = str.match(/[?&]id=([-\w]{20,})/);
-      if (byParam) return byParam[1];
-      const generic = str.match(/[-\w]{25,}/);
-      return generic ? generic[0] : DEFAULT_PARTS_FOLDER_ID;
-    }
+      const modal = document.getElementById('excel-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
 
-    function savePartsData() {
-      try {
-        localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(partsData));
-      } catch (e) {}
-    }
+      document.getElementById('excel-title').textContent = item.name.replace(/\.(xlsx|xls|csv)$/i, '');
+      document.getElementById('excel-subtitle').textContent = item.section;
+      document.getElementById('excel-external-link').href = getPlanPermanentUrl(item);
+      document.getElementById('excel-search').value = '';
 
-    function togglePartsConfig(forceState) {
-      const panel = document.getElementById('parts-config-panel');
-      if (typeof forceState === 'boolean') {
-        panel.classList.toggle('hidden', !forceState);
-      } else {
-        panel.classList.toggle('hidden');
-      }
-    }
-
-    async function fetchPartsFromDrive(force = false) {
-      const sheetNames = Object.keys(partsData.sheets || {});
-      if (!force && sheetNames.length > 0 && (Date.now() - (partsData.lastFetched || 0) < 1000 * 60 * 10)) {
-        return true;
-      }
-
-      const subtitle = document.getElementById('parts-subtitle');
-      const body = document.getElementById('parts-body');
-      subtitle.textContent = 'Buscando Excel más reciente en carpeta Drive...';
-      if (!sheetNames.length) {
-        body.innerHTML = `
-          <div class="text-center py-12 space-y-2">
-            <div class="text-3xl animate-spin">⚙️</div>
-            <p class="text-xs text-slate-400">Leyendo archivo de repuestos desde la carpeta...</p>
-          </div>`;
-      }
-
-      const targetUrl = partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL;
-      const folderId = extractDriveIdFromUrl(targetUrl);
+      const toolbar = document.getElementById('excel-toolbar');
+      const body = document.getElementById('excel-body');
+      toolbar.classList.add('hidden');
+      toolbar.classList.remove('flex');
+      body.innerHTML = `
+        <div class="text-center py-12 space-y-2">
+          <div class="text-3xl animate-spin">⚙️</div>
+          <p class="text-xs text-slate-400">Descargando archivo Excel desde Drive...</p>
+        </div>`;
 
       try {
-        const res = await fetchAppsScript({ partsFolderId: folderId });
-        if (res && res.ok && res.sheets && Object.keys(res.sheets).length > 0) {
-          partsData.fileName = res.name || 'Repuestos (Drive)';
-          partsData.sheets = res.sheets;
-          partsData.lastFetched = Date.now();
-          savePartsData();
-          return true;
-        } else if (res && res.ok && res.data) {
-          const binary = atob(res.data);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
+        if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo Excel');
 
-          const wb = XLSX.read(bytes, { type: 'array' });
-          const sheets = {};
-          wb.SheetNames.forEach(name => {
-            const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
-            sheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
-          });
+        const binary = atob(res.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
 
-          if (Object.keys(sheets).length > 0) {
-            partsData.fileName = res.name || 'Repuestos (Drive)';
-            partsData.sheets = sheets;
-            partsData.lastFetched = Date.now();
-            savePartsData();
-            return true;
-          }
-        } else if (res && res.error) {
-          subtitle.textContent = res.error;
-          showToast('⚠️ ' + res.error);
-        }
-      } catch (e) {}
-      return false;
-    }
+        const wb = XLSX.read(bytes, { type: 'array' });
+        currentExcelSheets = {};
+        wb.SheetNames.forEach(name => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+          currentExcelSheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
+        });
 
-    async function refreshPartsFromFolder() {
-      showToast('🔄 Actualizando listado de repuestos...');
-      const ok = await fetchPartsFromDrive(true);
-      refreshPartsUI();
-      if (ok) showToast(`✅ "${partsData.fileName}" actualizado`);
-    }
+        const sheetNames = Object.keys(currentExcelSheets);
+        if (!sheetNames.length) throw new Error('El archivo Excel está vacío');
 
-    async function openPartsModal() {
-      const m = document.getElementById('parts-modal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-      document.getElementById('parts-url-input').value = partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL;
-      togglePartsConfig(false);
-
-      const hasCached = Object.keys(partsData.sheets || {}).length > 0;
-      if (hasCached) refreshPartsUI();
-
-      try {
-        let loaded = await fetchPartsFromDrive(!hasCached);
-        if (!loaded && !hasCached) {
-          loaded = await fetchPartsFromDrive(true);
-        }
-      } finally {
-        refreshPartsUI();
-      }
-    }
-
-    function refreshPartsUI() {
-      const sheetNames = Object.keys(partsData.sheets || {});
-      const toolbar = document.getElementById('parts-toolbar');
-      const subtitle = document.getElementById('parts-subtitle');
-      const body = document.getElementById('parts-body');
-      const sel = document.getElementById('parts-sheet-select');
-      const driveBtn = document.getElementById('parts-drive-btn');
-
-      if (partsData.driveUrl) {
-        driveBtn.href = partsData.driveUrl;
-      }
-
-      if (sheetNames.length > 0) {
-        subtitle.textContent = `📄 ${partsData.fileName || 'Excel de Repuestos'} • ${sheetNames.length} hoja${sheetNames.length === 1 ? '' : 's'}`;
+        const sel = document.getElementById('excel-sheet-select');
+        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
         toolbar.classList.remove('hidden');
         toolbar.classList.add('flex');
-        const prevSheet = sel.value;
-        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
-        if (sheetNames.includes(prevSheet)) sel.value = prevSheet;
-        renderPartsTable();
-      } else {
-        toolbar.classList.add('hidden');
-        toolbar.classList.remove('flex');
-        subtitle.textContent = 'No se encontró archivo Excel en la carpeta';
+        renderExcelTable();
+      } catch (err) {
         body.innerHTML = `
-          <div class="text-center py-8 px-4 space-y-3">
-            <div class="text-4xl">📊</div>
-            <p class="text-sm font-bold text-slate-200">No se pudo cargar automáticamente el Excel</p>
-            <p class="text-xs text-slate-400 max-w-md mx-auto">Pulsa <b>🔄</b> arriba para reintentar o carga el archivo manualmente desde tu dispositivo:</p>
-            <div class="flex flex-wrap justify-center gap-2 pt-2">
-              <button onclick="refreshPartsFromFolder()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">🔄 Reintentar desde Drive</button>
-              <button onclick="togglePartsConfig(true)" class="px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 font-bold text-xs">📂 Subir Excel manual</button>
-            </div>
+          <div class="text-center py-10 space-y-3">
+            <div class="text-3xl">⚠️</div>
+            <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
+            <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>
           </div>`;
       }
     }
 
-    function handlePartsExcelUpload(file) {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: 'array' });
-          const sheets = {};
-          wb.SheetNames.forEach(name => {
-            const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
-            sheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
-          });
-          partsData.fileName = file.name;
-          partsData.sheets = sheets;
-          partsData.lastFetched = Date.now();
-          savePartsData();
-          togglePartsConfig(false);
-          refreshPartsUI();
-          showToast(`✅ "${file.name}" cargado correctamente`);
-        } catch (err) {
-          showToast('❌ Error al leer el archivo Excel');
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    async function savePartsUrl() {
-      const url = document.getElementById('parts-url-input').value.trim();
-      if (!url) {
-        showToast('⚠️ Pega un enlace válido de Google Drive');
-        return;
-      }
-      partsData.driveUrl = url;
-      partsData.sheets = {};
-      savePartsData();
-      togglePartsConfig(false);
-      await refreshPartsFromFolder();
-    }
-
-    function renderPartsTable() {
-      const sheetName = document.getElementById('parts-sheet-select').value;
-      const rows = (partsData.sheets && partsData.sheets[sheetName]) || [];
-      const q = (document.getElementById('parts-search').value || '').trim().toLowerCase();
-      const body = document.getElementById('parts-body');
+    function renderExcelTable() {
+      const sheetName = document.getElementById('excel-sheet-select').value;
+      const rows = currentExcelSheets[sheetName] || [];
+      const q = (document.getElementById('excel-search').value || '').trim().toLowerCase();
+      const body = document.getElementById('excel-body');
 
       if (!rows.length) {
         body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Hoja sin datos.</div>';
@@ -1641,12 +1485,11 @@
         return r.some(cell => String(cell).toLowerCase().includes(q));
       });
 
-      document.getElementById('parts-count-badge').textContent = `${dataRows.length} fila${dataRows.length === 1 ? '' : 's'}`;
-
-      const maxShow = 300;
+      document.getElementById('excel-count-badge').textContent = `${dataRows.length} fila${dataRows.length === 1 ? '' : 's'}`;
+      const maxShow = 400;
       const visible = dataRows.slice(0, maxShow);
 
-      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-sky-300 bg-slate-900 border-b border-slate-800 whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
+      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 bg-slate-900 border-b border-slate-800 whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
       const trHtml = visible.map(r => {
         const tds = headers.map((_, idx) => `<td class="px-3 py-2 text-xs text-slate-200 border-b border-slate-800/60 whitespace-nowrap">${String(r[idx] ?? '')}</td>`).join('');
         return `<tr class="hover:bg-slate-800/40">${tds}</tr>`;
@@ -1659,7 +1502,7 @@
             <tbody>${trHtml || `<tr><td colspan="${headers.length}" class="text-center text-xs text-slate-500 py-6">Sin coincidencias para "${q}"</td></tr>`}</tbody>
           </table>
         </div>
-        ${dataRows.length > maxShow ? `<p class="text-[11px] text-slate-500 text-center mt-2">Mostrando las primeras ${maxShow} de ${dataRows.length} filas. Usa el buscador para filtrar exacto.</p>` : ''}`;
+        ${dataRows.length > maxShow ? `<p class="text-[11px] text-slate-500 text-center mt-2">Mostrando las primeras ${maxShow} de ${dataRows.length} filas. Usa el buscador para filtrar.</p>` : ''}`;
     }
 
     updateFilterDropdowns();
