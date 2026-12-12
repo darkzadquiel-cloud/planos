@@ -10,6 +10,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
@@ -63,18 +64,21 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.1.1</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.2.2</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="openUrlConfigModal()" title="Configurar enlace Apps Script" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
-          🔗
-        </button>
         <button id="install-pwa-btn" onclick="installPWA()" class="hidden px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1">
           📲 <span class="hidden sm:inline">Instalar</span>
+        </button>
+        <button onclick="openScriptUrlModal()" title="Configurar URL de Google Apps Script" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
+          🔗
+        </button>
+        <button onclick="openPartsModal()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1.5">
+          📦 <span>Repuestos</span>
         </button>
         <button onclick="openBatchPrintModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-amber-500/20">
           🖨️ <span>Hoja QR</span>
@@ -102,35 +106,45 @@
       </div>
 
       <!-- Selectores en grilla estricta 50%/50% -->
-      <div class="grid grid-cols-2 gap-2 w-full">
-        <div class="min-w-0 w-full overflow-hidden">
-          <select id="section-select" onchange="onMainFolderChange(this.value)" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-            <option value="ALL">📁 Carpeta: Todas</option>
+      <div class="flex items-center gap-2 w-full max-w-full overflow-hidden">
+        <div class="w-0 flex-1 min-w-0">
+          <select id="area-filter" onchange="onAreaChange()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="all">🏭 Todas las áreas</option>
           </select>
         </div>
-        <div class="min-w-0 w-full overflow-hidden">
-          <select id="subfolder-select" onchange="onSubFolderChange(this.value)" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
-            <option value="ALL">📂 Subcarpeta: Todas</option>
+        <div class="w-0 flex-1 min-w-0">
+          <select id="section-filter" onchange="render()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="all">📁 Todas las carpetas</option>
           </select>
         </div>
       </div>
 
-      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-        <span id="results-count">0 planos</span>
-        <button onclick="syncDrive(true)" class="text-amber-400 hover:text-amber-300 font-semibold">🔄 Actualizar Drive</button>
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/70">
+        <span id="counter-label">0 planos</span>
+        <button onclick="toggleAllFolders()" id="toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-semibold">📂 Expandir todas</button>
       </div>
     </section>
 
-    <!-- Árbol de Carpetas y Subcarpetas -->
-    <div id="sections-container" class="space-y-3 w-full"></div>
+    <!-- Árbol de Carpetas -->
+    <section id="plans-container" class="space-y-2.5 pb-10 w-full"></section>
 
-    <!-- Estado Vacío -->
-    <div id="empty-state" class="hidden card-glow rounded-2xl p-10 text-center space-y-2">
-      <div class="text-3xl">📭</div>
-      <h3 class="text-base font-bold text-white">No hay planos para mostrar</h3>
-      <p class="text-xs text-slate-400 max-w-md mx-auto">Desliza hacia abajo para sincronizar con Google Drive o verifica el enlace 🔗.</p>
-    </div>
   </main>
+
+  <!-- Modal Configuración URL Apps Script -->
+  <div id="script-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">🔗 Puente Google Apps Script</span>
+        <button onclick="closeModal('script-modal')" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">Pega aquí la URL de aplicación web (<span class="mono text-slate-300">.../exec</span>) de tu Google Apps Script:</p>
+      <input id="script-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="resetScriptUrl()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Restaurar</button>
+        <button onclick="saveScriptUrl()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">Guardar y Sincronizar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal Visor PDF Pantalla Completa Nativa -->
   <div id="pdf-modal" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;touch-action:none;" class="bg-[#070a10] hidden flex-col overflow-hidden select-none">
@@ -145,6 +159,7 @@
         </div>
       </div>
 
+      <!-- Buscador interno compacto -->
       <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
         <input id="pdf-search-input" type="text" placeholder="Buscar (KM1)..." onkeydown="if(event.key==='Enter') searchInPDF()" class="bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none w-24 sm:w-36 mono">
         <button onclick="searchInPDF()" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[11px]">🔍</button>
@@ -153,12 +168,14 @@
         <button id="pdf-next-match" onclick="jumpMatch(1)" class="hidden px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">▼</button>
       </div>
 
+      <!-- Rotar y abrir en Drive -->
       <div class="flex items-center gap-1.5 shrink-0">
         <button onclick="rotatePDF()" title="Rotar 90°" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">🔄</button>
         <a id="pdf-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">↗</a>
       </div>
     </div>
 
+    <!-- Área Central del Plano -->
     <div id="pdf-viewport" class="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden bg-[#05070c]">
       <div id="pdf-loading" class="text-center space-y-2 p-6">
         <div class="text-3xl animate-spin">⚙️</div>
@@ -170,14 +187,17 @@
       </div>
     </div>
 
+    <!-- Barra inferior con slider rápido de páginas -->
     <div class="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center gap-2 shrink-0 z-20">
       <button onclick="changePDFPage(-1)" title="Página anterior" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">◀</button>
+      
       <div class="flex-1 flex items-center gap-2 min-w-0">
         <input id="pdf-page-slider" type="range" min="1" max="1" value="1"
           oninput="onPageSliderInput(this.value)"
           onchange="onPageSliderCommit(this.value)"
           class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
       </div>
+
       <div class="flex items-center gap-1 shrink-0">
         <input id="pdf-page-input" type="number" min="1" max="1" value="1"
           onchange="jumpToPageInput(this.value)"
@@ -185,33 +205,13 @@
           class="mono w-12 text-center bg-slate-950 border border-slate-700 rounded-lg py-1 px-1 text-xs text-amber-400 font-bold focus:outline-none focus:border-amber-500">
         <span id="pdf-total-pages" class="mono text-xs text-slate-400">/ 1</span>
       </div>
+
       <button id="pdf-reset-zoom-btn" onclick="resetPDFTransform()" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 mono text-[10px] font-bold shrink-0">100%</button>
       <button onclick="changePDFPage(1)" title="Página siguiente" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">▶</button>
     </div>
 
     <div id="pdf-swipe-badge" class="fixed bottom-16 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/40 text-amber-300 mono text-xs font-bold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-30">
       Página 1 / 1
-    </div>
-  </div>
-
-  <!-- Modal Configuración URL Google Apps Script -->
-  <div id="url-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">🔗 Enlace Google Apps Script</span>
-        <button onclick="closeModal('url-modal')" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
-      </div>
-      <p class="text-xs text-slate-400 leading-relaxed">
-        Si creaste una nueva implementación en <span class="text-slate-200 font-semibold">script.google.com</span>, pega aquí la URL de aplicación web (<span class="mono text-[11px]">.../exec</span>):
-      </p>
-      <input id="script-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white mono focus:outline-none focus:border-amber-500">
-      <div class="flex items-center justify-between gap-2">
-        <a id="test-script-link" href="#" target="_blank" class="text-[11px] text-sky-400 hover:underline font-semibold">Probar enlace en navegador ↗</a>
-        <div class="flex items-center gap-2">
-          <button onclick="resetScriptUrl()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Restaurar</button>
-          <button onclick="saveScriptUrl()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">Guardar</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -259,6 +259,60 @@
     </div>
   </div>
 
+  <!-- Modal Catálogo / Excel de Repuestos -->
+  <div id="parts-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex-col p-2 sm:p-5">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg">📦</span>
+          <div class="min-w-0">
+            <h3 class="font-bold text-white text-sm truncate">Repuestos & Valores de Máquinas</h3>
+            <p id="parts-subtitle" class="text-[11px] text-slate-400 truncate">Sin archivo vinculado aún</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="refreshPartsFromFolder()" title="Actualizar Excel desde la carpeta de Drive" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">🔄</button>
+          <button onclick="togglePartsConfig()" title="Configurar carpeta o archivo Excel" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">⚙️</button>
+          <a id="parts-drive-btn" href="https://drive.google.com/drive/folders/1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo?usp=sharing" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 text-xs font-bold">Carpeta ↗</a>
+          <button onclick="closeModal('parts-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- Panel de Configuración -->
+      <div id="parts-config-panel" class="p-3.5 bg-slate-950/95 border-b border-slate-800 space-y-3 shrink-0 hidden">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label class="text-[11px] font-bold text-sky-300 block">1. Cargar archivo Excel local (.xlsx, .xls, .csv):</label>
+            <label class="w-full py-2 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer">
+              📂 Seleccionar Excel desde dispositivo
+              <input type="file" accept=".xlsx,.xls,.csv" hidden onchange="handlePartsExcelUpload(this.files[0])">
+            </label>
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-[11px] font-bold text-amber-300 block">2. Enlace de Carpeta o Archivo en Google Drive:</label>
+            <div class="flex gap-1.5">
+              <input id="parts-url-input" type="url" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
+              <button onclick="savePartsUrl()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs shrink-0">Guardar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Buscador y Selector de Hojas -->
+      <div id="parts-toolbar" class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 hidden flex-wrap items-center gap-2 shrink-0">
+        <div class="relative flex-1 min-w-[180px]">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+          <input id="parts-search" type="text" oninput="renderPartsTable()" placeholder="Buscar código, repuesto, máquina, medida..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+        </div>
+        <select id="parts-sheet-select" onchange="renderPartsTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 max-w-[160px]"></select>
+        <span id="parts-count-badge" class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 filas</span>
+      </div>
+
+      <!-- Vista de Tabla / Visor Embebido -->
+      <div id="parts-body" class="flex-1 overflow-auto bg-[#060911] p-2 sm:p-3"></div>
+    </div>
+  </div>
+
   <!-- Banner de Nueva Versión Disponible -->
   <div id="update-banner" class="fixed bottom-4 left-4 right-4 z-50 max-w-md mx-auto px-4 py-3 rounded-2xl bg-slate-900/95 border border-amber-500/60 shadow-2xl hidden items-center justify-between gap-3">
     <div class="min-w-0">
@@ -274,642 +328,488 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
-    const APP_VERSION = '1.1.2';
+    const APP_VERSION = '1.2.4';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
-
-    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxRE5YBnKE6FdnGMXY97dYwDYpmv8X7-6RtPC7UGzsVqtsRnxxihyXIWYG5Okxyq-KAOg/exec';
-    const SCRIPT_URL_KEY = 'planos_qr_script_url_v1';
-    let SCRIPT_URL = localStorage.getItem(SCRIPT_URL_KEY) || DEFAULT_SCRIPT_URL;
-
-    const STORAGE_KEY = 'planos_qr_items_v1';
-    const LAST_SYNC_KEY = 'planos_qr_last_sync_v1';
-
-    let state = {
-      items: JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'),
-      lastSync: localStorage.getItem(LAST_SYNC_KEY) || '',
-      typeFilter: 'all',
-      mainFolderFilter: 'ALL',
-      subFolderFilter: 'ALL',
-      openFolders: new Set()
-    };
 
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
-    let pdfState = {
-      doc: null,
-      pageNum: 1,
-      totalPages: 1,
-      rotation: 0,
-      scale: 1,
-      tx: 0,
-      ty: 0,
-      rendering: false,
-      pendingPage: null,
-      matches: [],
-      currentMatchIdx: -1,
-      pageTextCache: {},
-      currentItem: null
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxRE5YBnKE6FdnGMXY97dYwDYpmv8X7-6RtPC7UGzsVqtsRnxxihyXIWYG5Okxyq-KAOg/exec';
+    const STORAGE_KEY = 'planos_qr_state_v3';
+
+    let state = {
+      scriptUrl: DEFAULT_SCRIPT_URL,
+      items: [],
+      lastSync: null
     };
 
-    function showToast(msg, duration = 2600) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      if (saved.items && Array.isArray(saved.items)) state.items = saved.items;
+      if (saved.lastSync) state.lastSync = saved.lastSync;
+      if (saved.scriptUrl && saved.scriptUrl.includes('/exec')) state.scriptUrl = saved.scriptUrl;
+    } catch (e) {}
+
+    let typeFilter = 'all';
+    let openFolders = new Set();
+    let allExpanded = false;
+    let currentQRItem = null;
+    let deferredPrompt = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.classList.remove('hidden');
-      clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.add('hidden'), duration);
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.classList.add('hidden'), 3200);
     }
 
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
     }
 
-    function openUrlConfigModal() {
-      document.getElementById('script-url-input').value = SCRIPT_URL;
-      document.getElementById('test-script-link').href = SCRIPT_URL;
-      const m = document.getElementById('url-modal');
+    function openScriptUrlModal() {
+      document.getElementById('script-url-input').value = state.scriptUrl || DEFAULT_SCRIPT_URL;
+      const m = document.getElementById('script-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
     }
 
     function saveScriptUrl() {
-      const val = (document.getElementById('script-url-input').value || '').trim();
+      const val = document.getElementById('script-url-input').value.trim();
       if (!val || !val.includes('/exec')) {
         showToast('⚠️ La URL debe terminar en /exec');
         return;
       }
-      SCRIPT_URL = val;
-      localStorage.setItem(SCRIPT_URL_KEY, val);
-      closeModal('url-modal');
-      syncDrive(true);
+      state.scriptUrl = val;
+      saveState();
+      closeModal('script-modal');
+      syncDrive(false);
     }
 
     function resetScriptUrl() {
-      SCRIPT_URL = DEFAULT_SCRIPT_URL;
-      localStorage.removeItem(SCRIPT_URL_KEY);
-      document.getElementById('script-url-input').value = SCRIPT_URL;
-      document.getElementById('test-script-link').href = SCRIPT_URL;
-      showToast('✅ Enlace restaurado');
-      syncDrive(true);
+      state.scriptUrl = DEFAULT_SCRIPT_URL;
+      saveState();
+      document.getElementById('script-url-input').value = DEFAULT_SCRIPT_URL;
+      showToast('URL restaurada');
     }
 
-    function fetchAppsScript(params = {}, timeoutMs = 25000) {
-      return new Promise((resolve, reject) => {
-        const cbName = '__gas_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-        const url = new URL(SCRIPT_URL);
-        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-        url.searchParams.set('callback', cbName);
-
-        const script = document.createElement('script');
-        let done = false;
-        const cleanup = () => {
-          delete window[cbName];
-          if (script.parentNode) script.parentNode.removeChild(script);
-        };
-
-        const timer = setTimeout(() => {
-          if (done) return;
-          done = true;
-          cleanup();
-          reject(new Error('Tiempo de espera agotado'));
-        }, timeoutMs);
-
-        window[cbName] = (data) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          cleanup();
-          if (data && data.error) reject(new Error(data.error));
-          else resolve(data);
-        };
-
-        script.onerror = async () => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          cleanup();
-
-          // Intento de diagnóstico directo con fetch para ver si responde JSON o HTML/bloqueo
-          try {
-            const plainUrl = new URL(SCRIPT_URL);
-            Object.entries(params).forEach(([k, v]) => plainUrl.searchParams.set(k, v));
-            const resp = await fetch(plainUrl.toString(), { method: 'GET', redirect: 'follow' });
-            const text = await resp.text();
-            try {
-              const json = JSON.parse(text);
-              if (json && json.error) {
-                reject(new Error(json.error));
-                return;
-              }
-              if (json && Array.isArray(json.items)) {
-                resolve(json);
-                return;
-              }
-            } catch (_) {}
-            if (text.includes('Accounts') || text.includes('iniciar sesión') || text.includes('Sign in')) {
-              reject(new Error('Script requiere acceso público (Cualquier usuario)'));
-              return;
-            }
-            reject(new Error(`HTTP ${resp.status}: respuesta no válida de Apps Script`));
-          } catch (fetchErr) {
-            reject(new Error('Bloqueo de red/CORS o URL no publicada'));
-          }
-        };
-
-        script.src = url.toString();
-        document.body.appendChild(script);
-      });
-    }
-
-    async function syncDrive(manual = false) {
-      const statusEl = document.getElementById('sync-status');
-      statusEl.textContent = 'Sincronizando con Google Drive...';
+    // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
+    async function checkAppUpdate(manual = false) {
+      if (!navigator.onLine) {
+        if (manual) showToast('⚠️ Sin conexión a internet');
+        return;
+      }
       try {
-        const res = await fetchAppsScript({}, 25000);
-        if (res && Array.isArray(res.items)) {
-          state.items = res.items;
-          state.lastSync = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
-          localStorage.setItem(LAST_SYNC_KEY, state.lastSync);
-          updateFolderSelectors();
-          render();
-          if (manual) showToast(`✅ ${state.items.length} planos sincronizados`);
+        const probeUrl = location.pathname.endsWith('/') ? 'index.html' : location.pathname.split('/').pop() || 'index.html';
+        const res = await fetch(probeUrl + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const html = await res.text();
+        const match = html.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        if (match && match[1] && match[1] !== APP_VERSION) {
+          const banner = document.getElementById('update-banner');
+          document.getElementById('new-ver-label').textContent = 'v' + match[1];
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+          return;
         }
-      } catch (err) {
-        statusEl.textContent = state.items.length
-          ? `Modo caché (${state.items.length} planos)`
-          : `Error: ${err.message}`;
-        if (manual) showToast('⚠️ ' + err.message);
+        if (manual) showToast('✅ Ya tienes la última versión (v' + APP_VERSION + ')');
+      } catch (e) {
+        if (manual) showToast('⚠️ No se pudo verificar actualización');
       }
     }
 
+    async function applyAppUpdate() {
+      showToast('🔄 Actualizando aplicación...');
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const r of regs) await r.update();
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) await caches.delete(k);
+        }
+      } catch (e) {}
+      const url = new URL(location.href);
+      url.searchParams.set('v', Date.now());
+      location.replace(url.toString());
+    }
+
+    if (location.protocol.startsWith('http')) {
+      setTimeout(() => checkAppUpdate(false), 2500);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkAppUpdate(false);
+      });
+    }
+
+    // --- DETECCIÓN GLOBAL DE TIPO (ELÉCTRICO VS MECÁNICO) ---
     function detectType(item) {
-      const s = ((item.name || '') + ' ' + (item.section || '')).toLowerCase();
-      if (/elec|eléc|unifilar|control|tablero|plc|variador|motor|esquema/.test(s)) return 'electrico';
-      if (/mec|mecá|hidr|neum|despiece|ensamble|isom|tub|valv|bomba/.test(s)) return 'mecanico';
-      return 'general';
+      const haystack = ((item.section || '') + ' ' + (item.name || '')).toLowerCase();
+      if (/el[eé]ctric|elec\b|^el[-_]|tablero|\bplc\b|potencia|variador|control/i.test(haystack)) {
+        return 'electrico';
+      }
+      return 'mecanico';
     }
 
-    function splitSection(section) {
-      const parts = String(section || 'General').split('/').map(p => p.trim()).filter(Boolean);
-      return {
-        main: parts[0] || 'General',
-        sub: parts.length > 1 ? parts.slice(1).join(' / ') : 'Raíz'
-      };
-    }
-
-    function updateFolderSelectors() {
-      const mainSel = document.getElementById('section-select');
-      const subSel = document.getElementById('subfolder-select');
-      const mains = [...new Set(state.items.map(i => splitSection(i.section).main))].sort();
-
-      mainSel.innerHTML = `<option value="ALL">📁 Carpeta: Todas (${mains.length})</option>` +
-        mains.map(m => `<option value="${escapeHtml(m)}" ${state.mainFolderFilter === m ? 'selected' : ''}>📁 ${escapeHtml(m)}</option>`).join('');
-
-      const filteredForSub = state.mainFolderFilter === 'ALL'
-        ? state.items
-        : state.items.filter(i => splitSection(i.section).main === state.mainFolderFilter);
-      const subs = [...new Set(filteredForSub.map(i => splitSection(i.section).sub))].sort();
-
-      subSel.innerHTML = `<option value="ALL">📂 Subcarpeta: Todas (${subs.length})</option>` +
-        subs.map(s => `<option value="${escapeHtml(s)}" ${state.subFolderFilter === s ? 'selected' : ''}>📂 ${escapeHtml(s)}</option>`).join('');
-    }
-
-    function onMainFolderChange(val) {
-      state.mainFolderFilter = val;
-      state.subFolderFilter = 'ALL';
-      updateFolderSelectors();
-      render();
-    }
-
-    function onSubFolderChange(val) {
-      state.subFolderFilter = val;
-      render();
-    }
-
-    function setTypeFilter(type) {
-      state.typeFilter = type;
-      ['all', 'electrico', 'mecanico'].forEach(t => {
-        const btn = document.getElementById('flt-' + t);
-        if (!btn) return;
-        btn.className = t === type
-          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0'
-          : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0';
+    function setTypeFilter(t) {
+      typeFilter = t;
+      ['all', 'electrico', 'mecanico'].forEach(k => {
+        const btn = document.getElementById('flt-' + k);
+        if (k === t) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0';
+        }
       });
       render();
     }
 
-    function toggleFolder(key) {
-      if (state.openFolders.has(key)) state.openFolders.delete(key);
-      else state.openFolders.add(key);
+    function updateFilterDropdowns() {
+      const areaSel = document.getElementById('area-filter');
+      const secSel = document.getElementById('section-filter');
+      const prevArea = areaSel.value;
+      const prevSec = secSel.value;
+
+      const areas = [...new Set(state.items.map(it => (it.section || 'General').split(' / ')[0].trim()))].sort();
+      areaSel.innerHTML = '<option value="all">🏭 Todas las áreas</option>' +
+        areas.map(a => `<option value="${a}">${a}</option>`).join('');
+      if (areas.includes(prevArea)) areaSel.value = prevArea;
+
+      const selectedArea = areaSel.value;
+      const sections = [...new Set(state.items
+        .filter(it => selectedArea === 'all' || (it.section || '').split(' / ')[0].trim() === selectedArea)
+        .map(it => it.section || 'General')
+      )].sort();
+
+      const formatOptionLabel = (str, maxLen = 20) => {
+        if (str.length <= maxLen) return str;
+        return '…' + str.slice(str.length - (maxLen - 1));
+      };
+
+      secSel.innerHTML = '<option value="all">📁 Carpetas</option>' +
+        sections.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${formatOptionLabel(s)}</option>`).join('');
+      if (sections.includes(prevSec)) secSel.value = prevSec;
+    }
+
+    function onAreaChange() {
+      document.getElementById('section-filter').value = 'all';
+      updateFilterDropdowns();
       render();
     }
 
-    function render() {
-      const q = (document.getElementById('search-input').value || '').trim().toLowerCase();
+    function getFilteredItems() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const areaVal = document.getElementById('area-filter').value;
+      const secVal = document.getElementById('section-filter').value;
+
       document.getElementById('clear-search').classList.toggle('hidden', !q);
 
-      const statusEl = document.getElementById('sync-status');
-      if (state.lastSync) {
-        statusEl.textContent = `${state.items.length} planos • Act. ${state.lastSync}`;
-      }
-
-      const filtered = state.items.filter(item => {
-        const { main, sub } = splitSection(item.section);
-        if (state.mainFolderFilter !== 'ALL' && main !== state.mainFolderFilter) return false;
-        if (state.subFolderFilter !== 'ALL' && sub !== state.subFolderFilter) return false;
-        if (state.typeFilter !== 'all' && detectType(item) !== state.typeFilter) return false;
+      return state.items.filter(it => {
+        const t = detectType(it);
+        if (typeFilter !== 'all' && t !== typeFilter) return false;
+        const rootArea = (it.section || 'General').split(' / ')[0].trim();
+        if (areaVal !== 'all' && rootArea !== areaVal) return false;
+        if (secVal !== 'all' && (it.section || 'General') !== secVal) return false;
         if (q) {
-          const hay = `${item.name} ${item.section}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+          const blob = `${it.name} ${it.section} ${t}`.toLowerCase();
+          if (!blob.includes(q)) return false;
         }
         return true;
       });
+    }
 
-      document.getElementById('results-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'plano' : 'planos'}`;
+    function toggleFolder(sec) {
+      if (openFolders.has(sec)) openFolders.delete(sec);
+      else openFolders.add(sec);
+      render();
+    }
 
-      const container = document.getElementById('sections-container');
-      const empty = document.getElementById('empty-state');
-
-      if (!filtered.length) {
-        container.innerHTML = '';
-        empty.classList.remove('hidden');
-        return;
-      }
-      empty.classList.add('hidden');
-
-      const grouped = {};
-      filtered.forEach(item => {
-        const key = item.section || 'General';
-        if (!grouped[key]) grouped[key] = [];
-        grouped[key].push(item);
+    function toggleAllFolders() {
+      const filtered = getFilteredItems();
+      const allPaths = new Set();
+      filtered.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let acc = '';
+        parts.forEach(p => {
+          acc = acc ? `${acc} / ${p}` : p;
+          allPaths.add(acc);
+        });
       });
 
-      const autoExpand = Boolean(q || state.mainFolderFilter !== 'ALL' || Object.keys(grouped).length <= 3);
+      if (allExpanded) {
+        openFolders.clear();
+        allExpanded = false;
+      } else {
+        allPaths.forEach(p => openFolders.add(p));
+        allExpanded = true;
+      }
+      render();
+    }
 
-      container.innerHTML = Object.keys(grouped).sort().map(sec => {
-        const list = grouped[sec];
-        const isOpen = autoExpand || state.openFolders.has(sec);
-        const cardsHtml = isOpen ? `<div class="p-3 pt-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">${list.map(item => {
-          const t = detectType(item);
+    function buildFolderTree(items) {
+      const root = { name: 'root', path: '', children: {}, files: [], totalCount: 0 };
+      items.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let node = root;
+        node.totalCount++;
+        parts.forEach(part => {
+          const nextPath = node.path ? `${node.path} / ${part}` : part;
+          if (!node.children[part]) {
+            node.children[part] = { name: part, path: nextPath, children: {}, files: [], totalCount: 0 };
+          }
+          node = node.children[part];
+          node.totalCount++;
+        });
+        node.files.push(it);
+      });
+      return root;
+    }
+
+    function renderTreeNode(node, depth, forceOpen) {
+      const childKeys = Object.keys(node.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const files = [...node.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const isOpen = forceOpen || openFolders.has(node.path);
+      const safePath = node.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const isRootLevel = depth === 0;
+
+      const wrapperClass = isRootLevel
+        ? 'card-glow rounded-2xl overflow-hidden w-full'
+        : 'border-l-2 border-slate-800/90 ml-2.5 sm:ml-4 pl-2.5 sm:pl-3 mt-1.5';
+
+      const headerBtnClass = isRootLevel
+        ? 'w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-800/40 transition'
+        : 'w-full px-3 py-2.5 rounded-xl bg-slate-900/65 hover:bg-slate-800/75 border border-slate-800/80 flex items-center justify-between gap-2 text-left transition';
+
+      let childrenHtml = '';
+      if (isOpen) {
+        const subFoldersHtml = childKeys.map(k => renderTreeNode(node.children[k], depth + 1, forceOpen)).join('');
+        const filesHtml = files.map(it => {
+          const t = detectType(it);
           const badge = t === 'electrico'
-            ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">⚡ ELÉC</span>'
-            : t === 'mecanico'
-            ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-bold">⚙️ MEC</span>'
-            : '<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-bold">📄 PDF</span>';
-
+            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
+            : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>';
           return `
-            <div class="bg-slate-950/80 border border-slate-800/90 hover:border-amber-500/50 rounded-xl p-3 flex items-center justify-between gap-2.5 transition">
-              <div onclick="openPDF('${item.id}')" class="min-w-0 flex-1 cursor-pointer">
-                <div class="flex items-center gap-1.5 mb-1">
-                  ${badge}
-                  <span class="mono text-[10px] text-slate-500">${escapeHtml(item.updated || '')}</span>
+            <div class="bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-1.5">
+              <div class="flex items-start sm:items-center gap-2 min-w-0">
+                ${badge}
+                <div class="min-w-0">
+                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">📄 ${it.name.replace(/\.pdf$/i, '')}</div>
+                  <div class="text-[10px] text-slate-500">Actualizado: ${it.updated || '—'}</div>
                 </div>
-                <h4 class="text-xs sm:text-sm font-bold text-white leading-snug line-clamp-2">${escapeHtml(item.name)}</h4>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="openPDF('${item.id}')" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                  Ver
+              <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                <button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
+                  👁️ Ver Plano
                 </button>
-                <button onclick="openSingleQR('${item.id}')" title="Código QR" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
-                  QR
+                <button onclick="openSingleQR('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                  📱 QR
                 </button>
               </div>
             </div>`;
-        }).join('')}</div>` : '';
+        }).join('');
 
-        return `
-          <div class="card-glow rounded-2xl overflow-hidden">
-            <button onclick="toggleFolder('${escapeHtml(sec)}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-800/30 transition">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="text-amber-400 text-sm">${isOpen ? '📂' : '📁'}</span>
-                <span class="text-xs sm:text-sm font-bold text-slate-100 truncate">${escapeHtml(sec)}</span>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-300 border border-slate-700">${list.length}</span>
-                <span class="text-slate-400 text-xs">${isOpen ? '▲' : '▼'}</span>
-              </div>
-            </button>
-            ${cardsHtml}
+        childrenHtml = isRootLevel
+          ? `<div class="px-3 pb-3.5 pt-1.5 border-t border-slate-800/70 bg-slate-950/35">${subFoldersHtml}${filesHtml}</div>`
+          : `<div class="pt-0.5">${subFoldersHtml}${filesHtml}</div>`;
+      }
+
+      return `
+        <div class="${wrapperClass}">
+          <button onclick="toggleFolder('${safePath}')" class="${headerBtnClass}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="${isRootLevel ? 'text-amber-400 text-lg' : 'text-amber-300/90 text-base'} shrink-0">${isOpen ? '📂' : '📁'}</span>
+              <span class="${isRootLevel ? 'font-extrabold text-sm sm:text-base text-white' : 'font-bold text-xs sm:text-sm text-slate-100'} truncate">${node.name}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${node.totalCount}</span>
+              <span class="text-slate-400 text-xs transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}">▼</span>
+            </div>
+          </button>
+          ${childrenHtml}
+        </div>`;
+    }
+
+    function render() {
+      const container = document.getElementById('plans-container');
+      const filtered = getFilteredItems();
+      const q = document.getElementById('search-input').value.trim();
+
+      document.getElementById('counter-label').textContent = `${filtered.length} plano${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('toggle-folders-btn').textContent = allExpanded ? '📁 Contraer todas' : '📂 Expandir todas';
+
+      if (state.lastSync) {
+        document.getElementById('sync-status').textContent = `${state.items.length} planos • Sync ${state.lastSync}`;
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="card-glow rounded-2xl p-8 text-center space-y-2">
+            <div class="text-3xl">📭</div>
+            <p class="text-sm font-bold text-slate-200">No se encontraron planos</p>
+            <p class="text-xs text-slate-400">${state.items.length ? 'Prueba limpiar los filtros o cambiar la búsqueda.' : 'Desliza hacia abajo para sincronizar con Google Drive.'}</p>
           </div>`;
-      }).join('');
-    }
-
-    async function openPDF(id) {
-      const item = state.items.find(x => x.id === id);
-      if (!item) return;
-
-      pdfState.currentItem = item;
-      pdfState.doc = null;
-      pdfState.pageNum = 1;
-      pdfState.rotation = 0;
-      pdfState.scale = 1;
-      pdfState.tx = 0;
-      pdfState.ty = 0;
-      pdfState.matches = [];
-      pdfState.currentMatchIdx = -1;
-      pdfState.pageTextCache = {};
-
-      document.getElementById('pdf-title').textContent = item.name;
-      document.getElementById('pdf-subtitle').textContent = item.section || '';
-      document.getElementById('pdf-external-link').href = item.viewUrl || item.url;
-      document.getElementById('pdf-search-input').value = '';
-      document.getElementById('pdf-search-count').classList.add('hidden');
-      document.getElementById('pdf-prev-match').classList.add('hidden');
-      document.getElementById('pdf-next-match').classList.add('hidden');
-
-      const modal = document.getElementById('pdf-modal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      document.getElementById('pdf-loading').classList.remove('hidden');
-      document.getElementById('pdf-loading-txt').textContent = 'Descargando plano desde Drive...';
-      document.getElementById('pdf-canvas-wrap').classList.add('hidden');
-
-      try {
-        history.pushState({ pdfOpen: true }, '');
-      } catch (e) {}
-
-      try {
-        const res = await fetchAppsScript({ fileId: item.id }, 45000);
-        if (!res || !res.data) throw new Error('No se recibieron datos del archivo');
-        const binStr = atob(res.data);
-        const bytes = new Uint8Array(binStr.length);
-        for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
-
-        const loadingTask = pdfjsLib.getDocument({ data: bytes });
-        pdfState.doc = await loadingTask.promise;
-        pdfState.totalPages = pdfState.doc.numPages;
-
-        document.getElementById('pdf-page-slider').max = pdfState.totalPages;
-        document.getElementById('pdf-page-slider').value = 1;
-        document.getElementById('pdf-page-input').max = pdfState.totalPages;
-        document.getElementById('pdf-page-input').value = 1;
-        document.getElementById('pdf-total-pages').textContent = '/ ' + pdfState.totalPages;
-
-        document.getElementById('pdf-loading').classList.add('hidden');
-        document.getElementById('pdf-canvas-wrap').classList.remove('hidden');
-        applyPDFTransform();
-        await renderPDFPage(1);
-      } catch (err) {
-        document.getElementById('pdf-loading').innerHTML = `
-          <div class="text-2xl">⚠️</div>
-          <p class="text-xs text-red-400 font-semibold max-w-xs mx-auto">${escapeHtml(err.message)}</p>
-          <a href="${escapeHtml(item.viewUrl || item.url)}" target="_blank" class="inline-block mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold">Abrir en Google Drive ↗</a>`;
-      }
-    }
-
-    async function renderPDFPage(num) {
-      if (!pdfState.doc) return;
-      if (pdfState.rendering) {
-        pdfState.pendingPage = num;
-        return;
-      }
-      pdfState.rendering = true;
-      pdfState.pageNum = num;
-
-      document.getElementById('pdf-page-slider').value = num;
-      document.getElementById('pdf-page-input').value = num;
-
-      try {
-        const page = await pdfState.doc.getPage(num);
-        const viewportEl = document.getElementById('pdf-viewport');
-        const unscaled = page.getViewport({ scale: 1, rotation: pdfState.rotation });
-        const fitScale = Math.min(
-          (viewportEl.clientWidth - 16) / unscaled.width,
-          (viewportEl.clientHeight - 16) / unscaled.height
-        );
-        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-        const renderScale = Math.max(fitScale * dpr, 1.5);
-        const viewport = page.getViewport({ scale: renderScale, rotation: pdfState.rotation });
-
-        const canvas = document.getElementById('pdf-canvas');
-        const ctx = canvas.getContext('2d');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        canvas.style.width = Math.round(unscaled.width * fitScale) + 'px';
-        canvas.style.height = Math.round(unscaled.height * fitScale) + 'px';
-
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        drawHighlightsOnPage(page, unscaled, fitScale);
-      } finally {
-        pdfState.rendering = false;
-        if (pdfState.pendingPage !== null) {
-          const next = pdfState.pendingPage;
-          pdfState.pendingPage = null;
-          renderPDFPage(next);
-        }
-      }
-    }
-
-    function changePDFPage(delta) {
-      if (!pdfState.doc) return;
-      const target = Math.min(Math.max(1, pdfState.pageNum + delta), pdfState.totalPages);
-      if (target !== pdfState.pageNum) renderPDFPage(target);
-    }
-
-    function onPageSliderInput(val) {
-      const badge = document.getElementById('pdf-swipe-badge');
-      badge.textContent = `Página ${val} / ${pdfState.totalPages}`;
-      badge.classList.remove('opacity-0');
-      document.getElementById('pdf-page-input').value = val;
-    }
-
-    function onPageSliderCommit(val) {
-      document.getElementById('pdf-swipe-badge').classList.add('opacity-0');
-      const target = Math.min(Math.max(1, parseInt(val, 10) || 1), pdfState.totalPages);
-      renderPDFPage(target);
-    }
-
-    function jumpToPageInput(val) {
-      const target = Math.min(Math.max(1, parseInt(val, 10) || 1), pdfState.totalPages);
-      renderPDFPage(target);
-    }
-
-    function rotatePDF() {
-      pdfState.rotation = (pdfState.rotation + 90) % 360;
-      renderPDFPage(pdfState.pageNum);
-    }
-
-    function applyPDFTransform() {
-      const wrap = document.getElementById('pdf-canvas-wrap');
-      wrap.style.transform = `translate(${pdfState.tx}px, ${pdfState.ty}px) scale(${pdfState.scale})`;
-      const resetBtn = document.getElementById('pdf-reset-zoom-btn');
-      if (pdfState.scale > 1.05 || Math.abs(pdfState.tx) > 5 || Math.abs(pdfState.ty) > 5) {
-        resetBtn.textContent = Math.round(pdfState.scale * 100) + '%';
-        resetBtn.classList.remove('hidden');
-      } else {
-        resetBtn.classList.add('hidden');
-      }
-    }
-
-    function resetPDFTransform() {
-      pdfState.scale = 1;
-      pdfState.tx = 0;
-      pdfState.ty = 0;
-      applyPDFTransform();
-    }
-
-    async function searchInPDF() {
-      const term = (document.getElementById('pdf-search-input').value || '').trim().toLowerCase();
-      if (!term || !pdfState.doc) return;
-      pdfState.matches = [];
-      for (let p = 1; p <= pdfState.totalPages; p++) {
-        if (!pdfState.pageTextCache[p]) {
-          const page = await pdfState.doc.getPage(p);
-          pdfState.pageTextCache[p] = await page.getTextContent();
-        }
-        const items = pdfState.pageTextCache[p].items || [];
-        items.forEach((it, idx) => {
-          if ((it.str || '').toLowerCase().includes(term)) {
-            pdfState.matches.push({ page: p, itemIdx: idx, term });
-          }
-        });
-      }
-
-      const countEl = document.getElementById('pdf-search-count');
-      const prevBtn = document.getElementById('pdf-prev-match');
-      const nextBtn = document.getElementById('pdf-next-match');
-
-      if (!pdfState.matches.length) {
-        countEl.textContent = '0/0';
-        countEl.classList.remove('hidden');
-        prevBtn.classList.add('hidden');
-        nextBtn.classList.add('hidden');
-        showToast('Sin coincidencias en el plano');
         return;
       }
 
-      countEl.classList.remove('hidden');
-      prevBtn.classList.remove('hidden');
-      nextBtn.classList.remove('hidden');
-      pdfState.currentMatchIdx = 0;
-      goToCurrentMatch();
+      const tree = buildFolderTree(filtered);
+      const rootKeys = Object.keys(tree.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const forceOpen = Boolean(q);
+      container.innerHTML = rootKeys.map(k => renderTreeNode(tree.children[k], 0, forceOpen)).join('');
     }
 
-    function jumpMatch(delta) {
-      if (!pdfState.matches.length) return;
-      pdfState.currentMatchIdx = (pdfState.currentMatchIdx + delta + pdfState.matches.length) % pdfState.matches.length;
-      goToCurrentMatch();
-    }
+    // --- CONEXIÓN CON GOOGLE APPS SCRIPT (FETCH + JSONP HÍBRIDO) ---
+    function fetchAppsScriptJSONP(params = {}, timeoutMs = 45000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Tiempo de espera agotado al conectar con Google Drive'));
+        }, timeoutMs);
 
-    function goToCurrentMatch() {
-      const m = pdfState.matches[pdfState.currentMatchIdx];
-      document.getElementById('pdf-search-count').textContent = `${pdfState.currentMatchIdx + 1}/${pdfState.matches.length}`;
-      renderPDFPage(m.page);
-    }
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          script.remove();
+        }
 
-    function drawHighlightsOnPage(page, unscaled, fitScale) {
-      const layer = document.getElementById('pdf-highlight-layer');
-      layer.innerHTML = '';
-      const pageMatches = pdfState.matches.filter(m => m.page === pdfState.pageNum);
-      if (!pageMatches.length || !pdfState.pageTextCache[pdfState.pageNum]) return;
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
 
-      const items = pdfState.pageTextCache[pdfState.pageNum].items;
-      pageMatches.forEach(m => {
-        const it = items[m.itemIdx];
-        if (!it || !it.transform) return;
-        const [x, y] = unscaled.convertToViewportPoint(it.transform[4], it.transform[5]);
-        const box = document.createElement('div');
-        box.style.position = 'absolute';
-        box.style.left = (x * fitScale - 4) + 'px';
-        box.style.top = (y * fitScale - 14) + 'px';
-        box.style.width = Math.max(24, (it.width || 30) * fitScale + 8) + 'px';
-        box.style.height = '18px';
-        box.style.background = 'rgba(245, 158, 11, 0.38)';
-        box.style.border = '2px solid #f59e0b';
-        box.style.borderRadius = '4px';
-        layer.appendChild(box);
+        const url = new URL(state.scriptUrl);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        url.searchParams.set('callback', cbName);
+
+        script.src = url.toString();
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('No se pudo conectar con Google Apps Script (revisa implementación/permisos)'));
+        };
+        document.head.appendChild(script);
       });
     }
 
-    function closePDF() {
-      const modal = document.getElementById('pdf-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function closePDFViaBack() {
-      closePDF();
-      if (history.state && history.state.pdfOpen) {
-        try { history.back(); } catch (e) {}
+    async function fetchAppsScript(params = {}, timeoutMs = 45000) {
+      try {
+        return await fetchAppsScriptJSONP(params, timeoutMs);
+      } catch (jsonpErr) {
+        const url = new URL(state.scriptUrl);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(url.toString(), { redirect: 'follow', signal: ctrl.signal });
+          clearTimeout(t);
+          const txt = await res.text();
+          return JSON.parse(txt);
+        } catch (fetchErr) {
+          clearTimeout(t);
+          throw jsonpErr;
+        }
       }
     }
 
-    window.addEventListener('popstate', () => {
-      const modal = document.getElementById('pdf-modal');
-      if (!modal.classList.contains('hidden')) closePDF();
-    });
+    async function syncDrive(silent = false) {
+      document.getElementById('sync-status').textContent = 'Sincronizando con Google Drive...';
+      try {
+        const data = await fetchAppsScript({}, 30000);
+        if (data.error) throw new Error(data.error);
 
-    (function initPDFGestures() {
-      const vp = document.getElementById('pdf-viewport');
-      let startDist = 0, startScale = 1, lastX = 0, lastY = 0, panning = false;
-
-      vp.addEventListener('touchstart', e => {
-        if (e.touches.length === 2) {
-          panning = false;
-          startDist = Math.hypot(
-            e.touches[0].clientX - e.touches[1].clientX,
-            e.touches[0].clientY - e.touches[1].clientY
-          );
-          startScale = pdfState.scale;
-        } else if (e.touches.length === 1) {
-          panning = true;
-          lastX = e.touches[0].clientX;
-          lastY = e.touches[0].clientY;
-        }
-      }, { passive: true });
-
-      vp.addEventListener('touchmove', e => {
-        if (e.touches.length === 2 && startDist > 0) {
-          const dist = Math.hypot(
-            e.touches[0].clientX - e.touches[1].clientX,
-            e.touches[0].clientY - e.touches[1].clientY
-          );
-          pdfState.scale = Math.min(Math.max(1, startScale * (dist / startDist)), 5);
-          applyPDFTransform();
-        } else if (e.touches.length === 1 && panning && pdfState.scale > 1.02) {
-          pdfState.tx += e.touches[0].clientX - lastX;
-          pdfState.ty += e.touches[0].clientY - lastY;
-          lastX = e.touches[0].clientX;
-          lastY = e.touches[0].clientY;
-          applyPDFTransform();
-        }
-      }, { passive: true });
-
-      vp.addEventListener('wheel', e => {
-        if (document.getElementById('pdf-modal').classList.contains('hidden')) return;
-        e.preventDefault();
-        const factor = e.deltaY < 0 ? 1.15 : 0.87;
-        pdfState.scale = Math.min(Math.max(1, pdfState.scale * factor), 5);
-        if (pdfState.scale === 1) { pdfState.tx = 0; pdfState.ty = 0; }
-        applyPDFTransform();
-      }, { passive: false });
-    })();
-
-    function getPlanQRUrl(id) {
-      const u = new URL(window.location.href.split('?')[0]);
-      u.searchParams.set('plan', id);
-      return u.toString();
+        state.items = data.items || [];
+        state.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveState();
+        updateFilterDropdowns();
+        render();
+        if (!silent) showToast(`✅ ${state.items.length} planos actualizados`);
+        // Precarga silenciosa del Excel de repuestos en segundo plano
+        fetchPartsFromDrive(false).catch(() => {});
+      } catch (err) {
+        document.getElementById('sync-status').textContent = state.items.length
+          ? `Modo sin conexión • ${state.items.length} planos`
+          : 'Sin conexión a Drive';
+        if (!silent) showToast('❌ ' + err.message);
+      }
     }
 
-    let currentQRItem = null;
+    // --- PULL-TO-REFRESH ---
+    (function initPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const ind = document.getElementById('ptr-indicator');
+      const txt = document.getElementById('ptr-text');
+      const ico = document.getElementById('ptr-icon');
+
+      window.addEventListener('touchstart', (e) => {
+        if (!document.getElementById('pdf-modal').classList.contains('hidden')) return;
+        if (window.scrollY <= 2 && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const dy = e.touches[0].clientY - startY;
+        if (dy > 15 && window.scrollY <= 2) {
+          const offset = Math.min(dy * 0.45, 75);
+          ind.style.transform = `translateY(${offset - 45}px)`;
+          if (dy > 95) {
+            ico.textContent = '🔄';
+            txt.textContent = 'Suelta para actualizar';
+          } else {
+            ico.textContent = '⬇️';
+            txt.textContent = 'Desliza para actualizar';
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const dy = e.changedTouches[0].clientY - startY;
+        ind.style.transform = 'translateY(-100%)';
+        if (dy > 95 && window.scrollY <= 2) {
+          checkAppUpdate(false);
+          syncDrive(false);
+        }
+      }, { passive: true });
+    })();
+
+    // --- ETIQUETAS QR PERMANENTES ---
+    function getPlanPermanentUrl(item) {
+      return item.viewUrl || item.url;
+    }
+
     function openSingleQR(id) {
       const item = state.items.find(x => x.id === id);
       if (!item) return;
       currentQRItem = item;
-      document.getElementById('qr-plan-name').textContent = item.name;
-      document.getElementById('qr-plan-section').textContent = item.section || '';
+      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.pdf$/i, '');
+      document.getElementById('qr-plan-section').textContent = item.section;
+
       const box = document.getElementById('qr-single-box');
       box.innerHTML = '';
       new QRCode(box, {
-        text: getPlanQRUrl(item.id),
+        text: getPlanPermanentUrl(item),
         width: 190,
         height: 190,
         correctLevel: QRCode.CorrectLevel.M
       });
+
       const m = document.getElementById('qr-modal');
       m.classList.remove('hidden');
       m.classList.add('flex');
@@ -919,144 +819,852 @@
       const canvas = document.querySelector('#qr-single-box canvas');
       if (!canvas || !currentQRItem) return;
       const a = document.createElement('a');
-      a.download = `QR_${currentQRItem.name.replace(/[^\w\-]+/g, '_')}.png`;
+      a.download = `QR_${currentQRItem.name.replace(/\.pdf$/i, '')}.png`;
       a.href = canvas.toDataURL('image/png');
       a.click();
     }
 
     function printSingleQR() {
       if (!currentQRItem) return;
-      openBatchPrintModal(currentQRItem.id);
+      const sel = document.getElementById('batch-folder-select');
+      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.pdf$/i, '')}</option>`;
+      document.getElementById('batch-count-badge').textContent = '1 QR';
+
+      const area = document.getElementById('print-area');
+      area.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'border-2 border-black p-4 rounded-xl text-center bg-white text-black max-w-xs mx-auto';
+      const qDiv = document.createElement('div');
+      qDiv.className = 'flex justify-center mb-2';
+      card.appendChild(qDiv);
+      new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
+      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.pdf$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
+      area.appendChild(card);
+      closeModal('qr-modal');
+      const bm = document.getElementById('batch-modal');
+      bm.classList.remove('hidden');
+      bm.classList.add('flex');
       setTimeout(() => window.print(), 300);
     }
 
-    function openBatchPrintModal(singleId = null) {
+    function openBatchPrintModal() {
+      if (!state.items.length) {
+        showToast('No hay planos cargados para generar QR');
+        return;
+      }
+
+      const folderPaths = new Set();
+      state.items.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let acc = '';
+        parts.forEach(p => {
+          acc = acc ? `${acc} / ${p}` : p;
+          folderPaths.add(acc);
+        });
+      });
+
+      const sortedPaths = [...folderPaths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const sel = document.getElementById('batch-folder-select');
-      const sections = [...new Set(state.items.map(i => i.section || 'General'))].sort();
-      sel.innerHTML = `<option value="ALL">Todas las carpetas (${state.items.length})</option>` +
-        sections.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
-      renderBatchQRCards(singleId);
-      const m = document.getElementById('batch-modal');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
+      const activeSec = document.getElementById('section-filter').value;
+      const activeArea = document.getElementById('area-filter').value;
+
+      sel.innerHTML =
+        `<option value="__filtered__">🔍 Filtro actual (${getFilteredItems().length})</option>` +
+        sortedPaths.map(p => {
+          const cnt = state.items.filter(it => (it.section || 'General') === p || (it.section || 'General').startsWith(p + ' / ')).length;
+          return `<option value="${p}">📁 ${p} (${cnt})</option>`;
+        }).join('');
+
+      if (activeSec !== 'all' && sortedPaths.includes(activeSec)) {
+        sel.value = activeSec;
+      } else if (activeArea !== 'all' && sortedPaths.includes(activeArea)) {
+        sel.value = activeArea;
+      } else if (sortedPaths.length) {
+        sel.value = sortedPaths[0];
+      }
+
+      renderBatchQRCards();
+      const bm = document.getElementById('batch-modal');
+      bm.classList.remove('hidden');
+      bm.classList.add('flex');
     }
 
-    function renderBatchQRCards(singleId = null) {
-      const folder = document.getElementById('batch-folder-select').value;
-      const list = singleId
-        ? state.items.filter(i => i.id === singleId)
-        : state.items.filter(i => folder === 'ALL' || (i.section || 'General') === folder);
-
-      document.getElementById('batch-count-badge').textContent = `${list.length} QRs`;
-      const area = document.getElementById('print-area');
-      area.innerHTML = list.map((item, idx) => `
-        <div class="bg-white text-slate-950 rounded-xl p-3 border border-slate-300 flex flex-col items-center text-center gap-2 break-inside-avoid">
-          <div id="batch-qr-${idx}" class="flex justify-center"></div>
-          <div class="w-full">
-            <div class="font-extrabold text-[11px] leading-tight line-clamp-2">${escapeHtml(item.name)}</div>
-            <div class="text-[9px] text-slate-600 truncate mt-0.5">${escapeHtml(item.section || '')}</div>
-          </div>
-        </div>`).join('');
-
-      list.forEach((item, idx) => {
-        const el = document.getElementById('batch-qr-' + idx);
-        if (el) {
-          new QRCode(el, {
-            text: getPlanQRUrl(item.id),
-            width: 110,
-            height: 110,
-            correctLevel: QRCode.CorrectLevel.M
+    function renderBatchQRCards() {
+      const selVal = document.getElementById('batch-folder-select').value;
+      const items = selVal === '__filtered__'
+        ? getFilteredItems()
+        : state.items.filter(it => {
+            const sec = it.section || 'General';
+            return sec === selVal || sec.startsWith(selVal + ' / ');
           });
-        }
+
+      document.getElementById('batch-count-badge').textContent = `${items.length} QR${items.length === 1 ? '' : 's'}`;
+      const area = document.getElementById('print-area');
+      area.innerHTML = '';
+
+      if (!items.length) {
+        area.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-8">No hay planos en esta selección.</div>`;
+        return;
+      }
+
+      items.forEach(it => {
+        const card = document.createElement('div');
+        card.className = 'border border-slate-700 bg-white text-black p-3 rounded-xl text-center flex flex-col items-center justify-between';
+        const qDiv = document.createElement('div');
+        qDiv.className = 'mb-2';
+        card.appendChild(qDiv);
+        new QRCode(qDiv, { text: getPlanPermanentUrl(it), width: 115, height: 115, correctLevel: QRCode.CorrectLevel.L });
+        const meta = document.createElement('div');
+        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.pdf$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
+        card.appendChild(meta);
+        area.appendChild(card);
       });
     }
 
-    function closeModal(id) {
-      const m = document.getElementById(id);
-      m.classList.add('hidden');
-      m.classList.remove('flex');
+    // --- VISOR PDF PANTALLA COMPLETA NATIVA CON RENDER VECTORIAL HD ---
+    let pdfState = {
+      doc: null,
+      pageNum: 1,
+      scale: 1,
+      renderedScale: 1,
+      tx: 0,
+      ty: 0,
+      rotation: 0,
+      textCache: [],
+      matches: [],
+      matchIdx: -1,
+      query: '',
+      renderTask: null
+    };
+
+    function applyZoomTransform() {
+      const wrap = document.getElementById('pdf-canvas-wrap');
+      if (!wrap) return;
+      wrap.style.transform = `translate3d(${pdfState.tx}px, ${pdfState.ty}px, 0) scale(${pdfState.scale})`;
+      const resetBtn = document.getElementById('pdf-reset-zoom-btn');
+      if (resetBtn) {
+        if (pdfState.scale > 1.05) {
+          resetBtn.textContent = `${Math.round(pdfState.scale * 100)}% ✕`;
+          resetBtn.classList.remove('hidden');
+        } else {
+          resetBtn.classList.add('hidden');
+        }
+      }
     }
 
-    (function initPullToRefresh() {
-      let startY = 0, pulling = false;
-      const ind = document.getElementById('ptr-indicator');
-      const txt = document.getElementById('ptr-text');
+    function resetPDFTransform() {
+      pdfState.scale = 1;
+      pdfState.tx = 0;
+      pdfState.ty = 0;
+      applyZoomTransform();
+      if (pdfState.renderedScale > 1.15) {
+        renderPDFPage(1);
+      }
+    }
 
-      window.addEventListener('touchstart', e => {
-        if (window.scrollY === 0 && e.touches.length === 1) {
-          startY = e.touches[0].clientY;
-          pulling = true;
+    function showSwipeBadge() {
+      const b = document.getElementById('pdf-swipe-badge');
+      if (!b || !pdfState.doc) return;
+      b.textContent = `Página ${pdfState.pageNum} / ${pdfState.doc.numPages}`;
+      b.style.opacity = '1';
+      clearTimeout(b._tm);
+      b._tm = setTimeout(() => { b.style.opacity = '0'; }, 1200);
+    }
+
+    async function openPDF(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+
+      if (!history.state || !history.state.pdfViewer) {
+        history.pushState({ pdfViewer: true }, '');
+      }
+
+      document.getElementById('pdf-title').textContent = item.name.replace(/\.pdf$/i, '');
+      document.getElementById('pdf-subtitle').textContent = item.section;
+      document.getElementById('pdf-external-link').href = getPlanPermanentUrl(item);
+
+      const loadingBox = document.getElementById('pdf-loading');
+      loadingBox.className = 'text-center space-y-2 p-6';
+      loadingBox.innerHTML = `
+        <div class="text-3xl animate-spin">⚙️</div>
+        <p id="pdf-loading-txt" class="text-xs text-slate-400">Descargando plano...</p>`;
+      loadingBox.classList.remove('hidden');
+
+      document.getElementById('pdf-canvas-wrap').classList.add('hidden');
+      document.getElementById('pdf-search-input').value = '';
+      document.getElementById('pdf-search-count').classList.add('hidden');
+      document.getElementById('pdf-prev-match').classList.add('hidden');
+      document.getElementById('pdf-next-match').classList.add('hidden');
+
+      pdfState = {
+        doc: null,
+        pageNum: 1,
+        scale: 1,
+        renderedScale: 1,
+        tx: 0,
+        ty: 0,
+        rotation: 0,
+        textCache: [],
+        matches: [],
+        matchIdx: -1,
+        query: '',
+        renderTask: null
+      };
+
+      try {
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
+        if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo');
+
+        const binary = atob(res.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const loadingTask = pdfjsLib.getDocument({ data: bytes });
+        pdfState.doc = await loadingTask.promise;
+
+        loadingBox.classList.add('hidden');
+        document.getElementById('pdf-canvas-wrap').classList.remove('hidden');
+
+        await fitAndRenderPDF();
+        showSwipeBadge();
+
+        // Indexa texto en segundo plano para búsquedas (ej: KM1)
+        pdfState.textCache = [];
+        for (let p = 1; p <= pdfState.doc.numPages; p++) {
+          const page = await pdfState.doc.getPage(p);
+          const tc = await page.getTextContent();
+          pdfState.textCache.push({ page: p, items: tc.items });
         }
-      }, { passive: true });
+      } catch (err) {
+        loadingBox.className = 'text-center space-y-2 p-6';
+        loadingBox.innerHTML = `
+          <div class="text-3xl">⚠️</div>
+          <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
+          <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>`;
+      }
+    }
 
-      window.addEventListener('touchmove', e => {
-        if (!pulling) return;
-        const dy = e.touches[0].clientY - startY;
-        if (dy > 20 && window.scrollY === 0) {
-          ind.style.transform = `translateY(${Math.min(dy * 0.5, 65)}px)`;
-          txt.textContent = dy > 95 ? 'Suelta para actualizar' : 'Desliza para actualizar';
-        }
-      }, { passive: true });
+    async function fitAndRenderPDF() {
+      if (!pdfState.doc) return;
+      pdfState.scale = 1;
+      pdfState.tx = 0;
+      pdfState.ty = 0;
+      applyZoomTransform();
+      await renderPDFPage(1);
+    }
 
-      window.addEventListener('touchend', e => {
-        if (!pulling) return;
-        pulling = false;
-        const dy = (e.changedTouches[0]?.clientY || 0) - startY;
-        ind.style.transform = 'translateY(-100%)';
-        if (dy > 95 && window.scrollY === 0) syncDrive(true);
-      }, { passive: true });
-    })();
+    async function renderPDFPage(targetZoom = 1) {
+      if (!pdfState.doc) return;
+      if (pdfState.renderTask) {
+        try { pdfState.renderTask.cancel(); } catch (e) {}
+      }
 
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', e => {
-      e.preventDefault();
-      deferredPrompt = e;
-      document.getElementById('install-pwa-btn').classList.remove('hidden');
+      const page = await pdfState.doc.getPage(pdfState.pageNum);
+      const vpBox = document.getElementById('pdf-viewport');
+      const baseVp = page.getViewport({ scale: 1, rotation: pdfState.rotation });
+
+      const availW = Math.max(200, vpBox.clientWidth - 8);
+      const availH = Math.max(200, vpBox.clientHeight - 8);
+      const fitScale = Math.min(availW / baseVp.width, availH / baseVp.height);
+
+      const deviceDpr = Math.min(window.devicePixelRatio || 1, 3);
+      const desiredScale = fitScale * deviceDpr * Math.max(1, targetZoom);
+      const maxCanvasPx = 6500;
+      const finalRenderScale = Math.min(
+        desiredScale,
+        maxCanvasPx / Math.max(baseVp.width, baseVp.height, 1)
+      );
+
+      const cssVp = page.getViewport({ scale: fitScale, rotation: pdfState.rotation });
+      const renderVp = page.getViewport({ scale: finalRenderScale, rotation: pdfState.rotation });
+
+      const canvas = document.getElementById('pdf-canvas');
+      const wrap = document.getElementById('pdf-canvas-wrap');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      canvas.width = Math.floor(renderVp.width);
+      canvas.height = Math.floor(renderVp.height);
+      canvas.style.width = `${Math.floor(cssVp.width)}px`;
+      canvas.style.height = `${Math.floor(cssVp.height)}px`;
+      wrap.style.width = `${Math.floor(cssVp.width)}px`;
+      wrap.style.height = `${Math.floor(cssVp.height)}px`;
+
+      pdfState.renderedScale = targetZoom;
+      syncPageControls();
+
+      const task = page.render({ canvasContext: ctx, viewport: renderVp });
+      pdfState.renderTask = task;
+      try {
+        await task.promise;
+      } catch (e) {
+        if (e && e.name === 'RenderingCancelledException') return;
+      }
+
+      const hlLayer = document.getElementById('pdf-highlight-layer');
+      hlLayer.innerHTML = '';
+      if (pdfState.query) {
+        const pageMatches = pdfState.matches.filter(m => m.page === pdfState.pageNum);
+        pageMatches.forEach(m => {
+          const tx = pdfjsLib.Util.transform(cssVp.transform, m.item.transform);
+          const fontH = Math.hypot(tx[2], tx[3]) || 12;
+          const width = (m.item.width || 30) * fitScale;
+          const box = document.createElement('div');
+          const isCurrent = pdfState.matches[pdfState.matchIdx] === m;
+          box.style.position = 'absolute';
+          box.style.left = `${tx[4] - 2}px`;
+          box.style.top = `${tx[5] - fontH}px`;
+          box.style.width = `${Math.max(18, width + 4)}px`;
+          box.style.height = `${fontH + 4}px`;
+          box.style.borderRadius = '3px';
+          box.style.background = isCurrent ? 'rgba(245, 158, 11, 0.55)' : 'rgba(250, 204, 21, 0.35)';
+          box.style.border = isCurrent ? '2px solid #f59e0b' : '1px solid #eab308';
+          hlLayer.appendChild(box);
+        });
+      }
+    }
+
+    function searchInPDF() {
+      const q = document.getElementById('pdf-search-input').value.trim().toLowerCase();
+      pdfState.query = q;
+      pdfState.matches = [];
+      pdfState.matchIdx = -1;
+
+      const countEl = document.getElementById('pdf-search-count');
+      const prevBtn = document.getElementById('pdf-prev-match');
+      const nextBtn = document.getElementById('pdf-next-match');
+
+      if (!q) {
+        countEl.classList.add('hidden');
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        renderPDFPage(pdfState.scale);
+        return;
+      }
+
+      pdfState.textCache.forEach(pg => {
+        pg.items.forEach(it => {
+          if (it.str && it.str.toLowerCase().includes(q)) {
+            pdfState.matches.push({ page: pg.page, item: it });
+          }
+        });
+      });
+
+      countEl.classList.remove('hidden');
+      if (pdfState.matches.length > 0) {
+        prevBtn.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+        pdfState.matchIdx = 0;
+        goToMatch(0);
+      } else {
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        countEl.textContent = '0';
+        renderPDFPage(pdfState.scale);
+      }
+    }
+
+    async function goToMatch(idx) {
+      if (!pdfState.matches.length) return;
+      pdfState.matchIdx = (idx + pdfState.matches.length) % pdfState.matches.length;
+      const target = pdfState.matches[pdfState.matchIdx];
+      document.getElementById('pdf-search-count').textContent = `${pdfState.matchIdx + 1}/${pdfState.matches.length}`;
+      if (pdfState.pageNum !== target.page) {
+        pdfState.pageNum = target.page;
+        await fitAndRenderPDF();
+        showSwipeBadge();
+      } else {
+        await renderPDFPage(pdfState.scale);
+      }
+    }
+
+    function jumpMatch(delta) {
+      goToMatch(pdfState.matchIdx + delta);
+    }
+
+    async function changePDFPage(delta) {
+      if (!pdfState.doc) return;
+      const next = pdfState.pageNum + delta;
+      if (next >= 1 && next <= pdfState.doc.numPages) {
+        pdfState.pageNum = next;
+        await fitAndRenderPDF();
+        showSwipeBadge();
+      }
+    }
+
+    function syncPageControls() {
+      if (!pdfState.doc) return;
+      const total = pdfState.doc.numPages;
+      const slider = document.getElementById('pdf-page-slider');
+      const input = document.getElementById('pdf-page-input');
+      const totalEl = document.getElementById('pdf-total-pages');
+      if (slider) {
+        slider.max = total;
+        slider.value = pdfState.pageNum;
+      }
+      if (input) {
+        input.max = total;
+        input.value = pdfState.pageNum;
+      }
+      if (totalEl) {
+        totalEl.textContent = `/ ${total}`;
+      }
+    }
+
+    function onPageSliderInput(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      const input = document.getElementById('pdf-page-input');
+      if (input) input.value = p;
+      const b = document.getElementById('pdf-swipe-badge');
+      if (b) {
+        b.textContent = `Página ${p} / ${pdfState.doc.numPages}`;
+        b.style.opacity = '1';
+        clearTimeout(b._tm);
+      }
+    }
+
+    async function onPageSliderCommit(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      if (p !== pdfState.pageNum) {
+        pdfState.pageNum = p;
+        await fitAndRenderPDF();
+      }
+      showSwipeBadge();
+    }
+
+    async function jumpToPageInput(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      pdfState.pageNum = p;
+      syncPageControls();
+      await fitAndRenderPDF();
+      showSwipeBadge();
+    }
+
+    async function rotatePDF() {
+      pdfState.rotation = (pdfState.rotation + 90) % 360;
+      await fitAndRenderPDF();
+    }
+
+    function hidePDFModalDOM() {
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      window.scrollTo({ left: 0, top: window.scrollY, behavior: 'instant' });
+    }
+
+    function closePDFViaBack() {
+      if (history.state && history.state.pdfViewer) {
+        history.back();
+      } else {
+        hidePDFModalDOM();
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      const modal = document.getElementById('pdf-modal');
+      if (!modal.classList.contains('hidden')) {
+        hidePDFModalDOM();
+      }
     });
 
+    (function initPDFGestures() {
+      const vp = document.getElementById('pdf-viewport');
+      let startX = 0, startY = 0;
+      let startTx = 0, startTy = 0;
+      let isPinching = false;
+      let initialPinchDist = 0, initialScale = 1;
+      let lastTap = 0;
+      let moved = false;
+      let hdTimer = null;
+
+      const scheduleHDRerender = () => {
+        clearTimeout(hdTimer);
+        hdTimer = setTimeout(() => {
+          const targetZoom = pdfState.scale > 1.1 ? Math.min(6, pdfState.scale) : 1;
+          if (Math.abs(targetZoom - pdfState.renderedScale) > 0.25) {
+            renderPDFPage(targetZoom);
+          }
+        }, 120);
+      };
+
+      const getDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      vp.addEventListener('touchstart', (e) => {
+        if (!pdfState.doc) return;
+        if (e.touches.length === 2) {
+          isPinching = true;
+          moved = true;
+          initialPinchDist = getDist(e.touches[0], e.touches[1]);
+          initialScale = pdfState.scale;
+        } else if (e.touches.length === 1 && !isPinching) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startTx = pdfState.tx;
+          startTy = pdfState.ty;
+          moved = false;
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchmove', (e) => {
+        if (!pdfState.doc) return;
+        e.preventDefault();
+
+        if (e.touches.length === 2 && initialPinchDist > 0) {
+          isPinching = true;
+          const dist = getDist(e.touches[0], e.touches[1]);
+          pdfState.scale = Math.min(6, Math.max(1, initialScale * (dist / initialPinchDist)));
+          applyZoomTransform();
+        } else if (e.touches.length === 1 && !isPinching) {
+          const dx = e.touches[0].clientX - startX;
+          const dy = e.touches[0].clientY - startY;
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+
+          if (pdfState.scale > 1.02) {
+            pdfState.tx = startTx + dx;
+            pdfState.ty = startTy + dy;
+            applyZoomTransform();
+          }
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchend', (e) => {
+        if (!pdfState.doc) return;
+
+        if (e.touches.length === 0) {
+          if (isPinching) {
+            isPinching = false;
+            initialPinchDist = 0;
+            if (pdfState.scale <= 1.05) {
+              resetPDFTransform();
+            } else {
+              scheduleHDRerender();
+            }
+            return;
+          }
+
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+
+          if (!moved) {
+            const now = Date.now();
+            if (now - lastTap < 280) {
+              if (pdfState.scale > 1.2) {
+                resetPDFTransform();
+              } else {
+                pdfState.scale = 3.2;
+                pdfState.tx = 0;
+                pdfState.ty = 0;
+                applyZoomTransform();
+                scheduleHDRerender();
+              }
+              lastTap = 0;
+              return;
+            }
+            lastTap = now;
+          }
+
+          if (pdfState.scale <= 1.02 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            changePDFPage(dx < 0 ? 1 : -1);
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('pdf-modal').classList.contains('hidden')) {
+          fitAndRenderPDF();
+        }
+      });
+    })();
+
+    // --- SOPORTE PWA (INSTALACIÓN EN CELULAR) ---
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#090d16"/><rect x="8" y="8" width="84" height="84" rx="16" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="50" y="62" font-size="44" text-anchor="middle">⚡</text></svg>`;
+      const iconUrl = 'data:image/svg+xml,' + encodeURIComponent(iconSvg);
+      const manifest = {
+        name: 'Planos Técnicos & QR',
+        short_name: 'Planos QR',
+        start_url: location.href,
+        display: 'standalone',
+        background_color: '#090d16',
+        theme_color: '#090d16',
+        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' }]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+      document.head.appendChild(link);
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('install-pwa-btn').classList.remove('hidden');
+      });
+    })();
+
     async function installPWA() {
-      if (!deferredPrompt) return;
+      if (!deferredPrompt) {
+        showToast('Usa el menú de tu navegador → "Agregar a pantalla de inicio"');
+        return;
+      }
       deferredPrompt.prompt();
       await deferredPrompt.userChoice;
       deferredPrompt = null;
       document.getElementById('install-pwa-btn').classList.add('hidden');
     }
 
-    async function checkAppUpdate(manual = false) {
-      if (!navigator.onLine) {
-        if (manual) showToast('Sin conexión a internet');
+    // --- VISOR DE EXCEL DE REPUESTOS (CONECTADO A CARPETA DE DRIVE) ---
+    const DEFAULT_PARTS_FOLDER_URL = 'https://drive.google.com/drive/folders/1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo?usp=sharing';
+    const DEFAULT_PARTS_FOLDER_ID = '1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo';
+    const PARTS_STORAGE_KEY = 'planos_parts_excel_v3';
+    let partsData = {
+      fileName: '',
+      driveUrl: DEFAULT_PARTS_FOLDER_URL,
+      sheets: {},
+      lastFetched: 0
+    };
+
+    try {
+      const savedParts = JSON.parse(localStorage.getItem(PARTS_STORAGE_KEY) || '{}');
+      if (savedParts && typeof savedParts === 'object') {
+        partsData = Object.assign(partsData, savedParts);
+      }
+      if (!partsData.driveUrl) partsData.driveUrl = DEFAULT_PARTS_FOLDER_URL;
+    } catch (e) {}
+
+    function extractDriveIdFromUrl(url) {
+      const str = String(url || '').trim();
+      const byPath = str.match(/\/(?:folders|d)\/([-\w]{20,})/);
+      if (byPath) return byPath[1];
+      const byParam = str.match(/[?&]id=([-\w]{20,})/);
+      if (byParam) return byParam[1];
+      const generic = str.match(/[-\w]{25,}/);
+      return generic ? generic[0] : DEFAULT_PARTS_FOLDER_ID;
+    }
+
+    function savePartsData() {
+      try {
+        localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(partsData));
+      } catch (e) {}
+    }
+
+    function togglePartsConfig(forceState) {
+      const panel = document.getElementById('parts-config-panel');
+      if (typeof forceState === 'boolean') {
+        panel.classList.toggle('hidden', !forceState);
+      } else {
+        panel.classList.toggle('hidden');
+      }
+    }
+
+    async function fetchPartsFromDrive(force = false) {
+      const sheetNames = Object.keys(partsData.sheets || {});
+      if (!force && sheetNames.length > 0 && (Date.now() - (partsData.lastFetched || 0) < 1000 * 60 * 10)) {
+        return true;
+      }
+
+      const subtitle = document.getElementById('parts-subtitle');
+      const body = document.getElementById('parts-body');
+      subtitle.textContent = 'Buscando Excel más reciente en carpeta Drive...';
+      if (!sheetNames.length) {
+        body.innerHTML = `
+          <div class="text-center py-12 space-y-2">
+            <div class="text-3xl animate-spin">⚙️</div>
+            <p class="text-xs text-slate-400">Leyendo archivo de repuestos desde la carpeta...</p>
+          </div>`;
+      }
+
+      const targetUrl = partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL;
+      const folderId = extractDriveIdFromUrl(targetUrl);
+
+      try {
+        const res = await fetchAppsScript({ partsFolderId: folderId });
+        if (res && res.ok && res.sheets && Object.keys(res.sheets).length > 0) {
+          partsData.fileName = res.name || 'Repuestos (Drive)';
+          partsData.sheets = res.sheets;
+          partsData.lastFetched = Date.now();
+          savePartsData();
+          return true;
+        } else if (res && res.ok && res.data) {
+          const binary = atob(res.data);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+          const wb = XLSX.read(bytes, { type: 'array' });
+          const sheets = {};
+          wb.SheetNames.forEach(name => {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+            sheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
+          });
+
+          if (Object.keys(sheets).length > 0) {
+            partsData.fileName = res.name || 'Repuestos (Drive)';
+            partsData.sheets = sheets;
+            partsData.lastFetched = Date.now();
+            savePartsData();
+            return true;
+          }
+        } else if (res && res.error) {
+          subtitle.textContent = res.error;
+          showToast('⚠️ ' + res.error);
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    async function refreshPartsFromFolder() {
+      showToast('🔄 Actualizando listado de repuestos...');
+      const ok = await fetchPartsFromDrive(true);
+      refreshPartsUI();
+      if (ok) showToast(`✅ "${partsData.fileName}" actualizado`);
+    }
+
+    async function openPartsModal() {
+      const m = document.getElementById('parts-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      document.getElementById('parts-url-input').value = partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL;
+      togglePartsConfig(false);
+
+      const hasCached = Object.keys(partsData.sheets || {}).length > 0;
+      if (hasCached) refreshPartsUI();
+
+      try {
+        let loaded = await fetchPartsFromDrive(!hasCached);
+        if (!loaded && !hasCached) {
+          loaded = await fetchPartsFromDrive(true);
+        }
+      } finally {
+        refreshPartsUI();
+      }
+    }
+
+    function refreshPartsUI() {
+      const sheetNames = Object.keys(partsData.sheets || {});
+      const toolbar = document.getElementById('parts-toolbar');
+      const subtitle = document.getElementById('parts-subtitle');
+      const body = document.getElementById('parts-body');
+      const sel = document.getElementById('parts-sheet-select');
+      const driveBtn = document.getElementById('parts-drive-btn');
+
+      if (partsData.driveUrl) {
+        driveBtn.href = partsData.driveUrl;
+      }
+
+      if (sheetNames.length > 0) {
+        subtitle.textContent = `📄 ${partsData.fileName || 'Excel de Repuestos'} • ${sheetNames.length} hoja${sheetNames.length === 1 ? '' : 's'}`;
+        toolbar.classList.remove('hidden');
+        toolbar.classList.add('flex');
+        const prevSheet = sel.value;
+        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+        if (sheetNames.includes(prevSheet)) sel.value = prevSheet;
+        renderPartsTable();
+      } else {
+        toolbar.classList.add('hidden');
+        toolbar.classList.remove('flex');
+        subtitle.textContent = 'No se encontró archivo Excel en la carpeta';
+        body.innerHTML = `
+          <div class="text-center py-8 px-4 space-y-3">
+            <div class="text-4xl">📊</div>
+            <p class="text-sm font-bold text-slate-200">No se pudo cargar automáticamente el Excel</p>
+            <p class="text-xs text-slate-400 max-w-md mx-auto">Pulsa <b>🔄</b> arriba para reintentar o carga el archivo manualmente desde tu dispositivo:</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button onclick="refreshPartsFromFolder()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">🔄 Reintentar desde Drive</button>
+              <button onclick="togglePartsConfig(true)" class="px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 font-bold text-xs">📂 Subir Excel manual</button>
+            </div>
+          </div>`;
+      }
+    }
+
+    function handlePartsExcelUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          const sheets = {};
+          wb.SheetNames.forEach(name => {
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+            sheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
+          });
+          partsData.fileName = file.name;
+          partsData.sheets = sheets;
+          partsData.lastFetched = Date.now();
+          savePartsData();
+          togglePartsConfig(false);
+          refreshPartsUI();
+          showToast(`✅ "${file.name}" cargado correctamente`);
+        } catch (err) {
+          showToast('❌ Error al leer el archivo Excel');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    async function savePartsUrl() {
+      const url = document.getElementById('parts-url-input').value.trim();
+      if (!url) {
+        showToast('⚠️ Pega un enlace válido de Google Drive');
         return;
       }
-      try {
-        const res = await fetch(window.location.pathname || 'index.html', { cache: 'no-store' });
-        const html = await res.text();
-        const m = html.match(/const APP_VERSION\s*=\s*'([^']+)'/);
-        if (m && m[1] !== APP_VERSION) {
-          document.getElementById('new-ver-label').textContent = 'v' + m[1];
-          const b = document.getElementById('update-banner');
-          b.classList.remove('hidden');
-          b.classList.add('flex');
-        } else if (manual) {
-          showToast(`✅ App actualizada (v${APP_VERSION})`);
-        }
-      } catch (e) {
-        if (manual) showToast('No se pudo verificar actualización');
+      partsData.driveUrl = url;
+      partsData.sheets = {};
+      savePartsData();
+      togglePartsConfig(false);
+      await refreshPartsFromFolder();
+    }
+
+    function renderPartsTable() {
+      const sheetName = document.getElementById('parts-sheet-select').value;
+      const rows = (partsData.sheets && partsData.sheets[sheetName]) || [];
+      const q = (document.getElementById('parts-search').value || '').trim().toLowerCase();
+      const body = document.getElementById('parts-body');
+
+      if (!rows.length) {
+        body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Hoja sin datos.</div>';
+        return;
       }
+
+      const headers = rows[0];
+      const dataRows = rows.slice(1).filter(r => {
+        if (!q) return true;
+        return r.some(cell => String(cell).toLowerCase().includes(q));
+      });
+
+      document.getElementById('parts-count-badge').textContent = `${dataRows.length} fila${dataRows.length === 1 ? '' : 's'}`;
+
+      const maxShow = 300;
+      const visible = dataRows.slice(0, maxShow);
+
+      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-sky-300 bg-slate-900 border-b border-slate-800 whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
+      const trHtml = visible.map(r => {
+        const tds = headers.map((_, idx) => `<td class="px-3 py-2 text-xs text-slate-200 border-b border-slate-800/60 whitespace-nowrap">${String(r[idx] ?? '')}</td>`).join('');
+        return `<tr class="hover:bg-slate-800/40">${tds}</tr>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="min-w-full border-collapse">
+            <thead><tr>${thHtml}</tr></thead>
+            <tbody>${trHtml || `<tr><td colspan="${headers.length}" class="text-center text-xs text-slate-500 py-6">Sin coincidencias para "${q}"</td></tr>`}</tbody>
+          </table>
+        </div>
+        ${dataRows.length > maxShow ? `<p class="text-[11px] text-slate-500 text-center mt-2">Mostrando las primeras ${maxShow} de ${dataRows.length} filas. Usa el buscador para filtrar exacto.</p>` : ''}`;
     }
 
-    function applyAppUpdate() {
-      window.location.reload(true);
-    }
-
-    (async function init() {
-      updateFolderSelectors();
-      render();
-      await syncDrive(false);
-      const params = new URLSearchParams(window.location.search);
-      const planId = params.get('plan');
-      if (planId) openPDF(planId);
-      setTimeout(() => checkAppUpdate(false), 3000);
-    })();
+    updateFilterDropdowns();
+    render();
+    syncDrive(true);
   </script>
 </body>
 </html>
