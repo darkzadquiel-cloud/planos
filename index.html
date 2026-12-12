@@ -14,14 +14,29 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
-    html, body {
+    html {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overflow-x: clip;
+      overflow-y: auto;
+      height: auto;
+      min-height: 100%;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    body {
       font-family: 'Inter', system-ui, sans-serif;
       background-color: #090d16;
       color: #e2e8f0;
       overscroll-behavior-y: contain;
-      overflow-x: hidden !important;
-      width: 100% !important;
-      max-width: 100vw !important;
+      overflow-x: clip;
+      overflow-y: visible;
+      height: auto;
+      min-height: 100vh;
+      width: 100%;
+      max-width: 100vw;
       margin: 0;
       padding: 0;
     }
@@ -64,7 +79,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos <span onclick="registerDevEasterEgg()" class="select-none">Técnicos</span></h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.2</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.3</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
@@ -82,7 +97,7 @@
   </header>
 
   <!-- Contenido Principal -->
-  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 py-4 space-y-4 overflow-x-hidden">
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 py-4 space-y-4">
 
     <!-- Buscador y Filtros -->
     <section class="card-glow rounded-2xl p-3.5 space-y-3 w-full overflow-hidden">
@@ -296,7 +311,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.2';
+    const APP_VERSION = '1.3.3';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
