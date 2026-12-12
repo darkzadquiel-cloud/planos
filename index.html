@@ -154,26 +154,39 @@
       </div>
     </div>
 
-    <!-- Lienzo táctil CAD (Pinch-to-Zoom Vectorial HD + Pan + Swipe de página) -->
-    <div id="pdf-viewport" style="touch-action:none;" class="flex-1 w-full h-full overflow-hidden relative bg-[#070a10] flex items-center justify-center">
-      <div id="pdf-loading" class="text-center p-6">
-        <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        <p class="text-sm text-slate-300 font-medium" id="pdf-loading-txt">Descargando plano...</p>
+    <!-- Área Central del Plano (Pinch-to-Zoom + Pan + Swipe) -->
+    <div id="pdf-viewport" class="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden bg-[#05070c]">
+      <div id="pdf-loading" class="text-center space-y-2 p-6">
+        <div class="text-3xl animate-spin">⚙️</div>
+        <p id="pdf-loading-txt" class="text-xs text-slate-400">Cargando plano...</p>
       </div>
-      <div id="pdf-canvas-wrap" style="transform-origin:center center;will-change:transform;" class="relative hidden shadow-2xl">
-        <canvas id="pdf-canvas" class="block bg-white"></canvas>
+      <div id="pdf-canvas-wrap" class="relative hidden shadow-2xl origin-center will-change-transform">
+        <canvas id="pdf-canvas" class="bg-white rounded block"></canvas>
         <div id="pdf-highlight-layer" class="absolute inset-0 pointer-events-none"></div>
       </div>
     </div>
 
-    <!-- Barra inferior discreta para navegar páginas y resetear zoom -->
-    <div class="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0 z-20">
-      <button onclick="changePDFPage(-1)" class="px-3.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold">◀ Ant</button>
-      <div class="flex items-center gap-2">
-        <span id="pdf-page-pill" class="mono text-xs text-amber-400 font-bold">Pág 1 / 1</span>
-        <button id="pdf-reset-zoom-btn" onclick="resetPDFTransform()" class="hidden px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 mono text-[10px] font-bold">100%</button>
+    <!-- Barra inferior con slider rápido de páginas y botones compactos -->
+    <div class="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center gap-2 shrink-0 z-20">
+      <button onclick="changePDFPage(-1)" title="Página anterior" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">◀</button>
+      
+      <div class="flex-1 flex items-center gap-2 min-w-0">
+        <input id="pdf-page-slider" type="range" min="1" max="1" value="1"
+          oninput="onPageSliderInput(this.value)"
+          onchange="onPageSliderCommit(this.value)"
+          class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
       </div>
-      <button onclick="changePDFPage(1)" class="px-3.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold">Sig ▶</button>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <input id="pdf-page-input" type="number" min="1" max="1" value="1"
+          onchange="jumpToPageInput(this.value)"
+          onkeydown="if(event.key==='Enter'){this.blur();jumpToPageInput(this.value);}"
+          class="mono w-12 text-center bg-slate-950 border border-slate-700 rounded-lg py-1 px-1 text-xs text-amber-400 font-bold focus:outline-none focus:border-amber-500">
+        <span id="pdf-total-pages" class="mono text-xs text-slate-400">/ 1</span>
+      </div>
+
+      <button id="pdf-reset-zoom-btn" onclick="resetPDFTransform()" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 mono text-[10px] font-bold shrink-0">100%</button>
+      <button onclick="changePDFPage(1)" title="Página siguiente" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">▶</button>
     </div>
 
     <!-- Indicador flotante sutil al cambiar de página por deslizamiento -->
@@ -241,7 +254,7 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
-    const APP_VERSION = '1.1.0';
+    const APP_VERSION = '1.1.1';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -962,7 +975,7 @@
       wrap.style.height = `${Math.floor(cssVp.height)}px`;
 
       pdfState.renderedScale = targetZoom;
-      document.getElementById('pdf-page-pill').textContent = `Pág ${pdfState.pageNum} / ${pdfState.doc.numPages}`;
+      syncPageControls();
 
       const task = page.render({ canvasContext: ctx, viewport: renderVp });
       pdfState.renderTask = task;
@@ -1062,6 +1075,57 @@
         await fitAndRenderPDF();
         showSwipeBadge();
       }
+    }
+
+    function syncPageControls() {
+      if (!pdfState.doc) return;
+      const total = pdfState.doc.numPages;
+      const slider = document.getElementById('pdf-page-slider');
+      const input = document.getElementById('pdf-page-input');
+      const totalEl = document.getElementById('pdf-total-pages');
+      if (slider) {
+        slider.max = total;
+        slider.value = pdfState.pageNum;
+      }
+      if (input) {
+        input.max = total;
+        input.value = pdfState.pageNum;
+      }
+      if (totalEl) {
+        totalEl.textContent = `/ ${total}`;
+      }
+    }
+
+    function onPageSliderInput(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      const input = document.getElementById('pdf-page-input');
+      if (input) input.value = p;
+      const b = document.getElementById('pdf-swipe-badge');
+      if (b) {
+        b.textContent = `Página ${p} / ${pdfState.doc.numPages}`;
+        b.style.opacity = '1';
+        clearTimeout(b._tm);
+      }
+    }
+
+    async function onPageSliderCommit(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      if (p !== pdfState.pageNum) {
+        pdfState.pageNum = p;
+        await fitAndRenderPDF();
+      }
+      showSwipeBadge();
+    }
+
+    async function jumpToPageInput(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      pdfState.pageNum = p;
+      syncPageControls();
+      await fitAndRenderPDF();
+      showSwipeBadge();
     }
 
     async function rotatePDF() {
