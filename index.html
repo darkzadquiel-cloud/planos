@@ -1362,26 +1362,6 @@
       document.getElementById('install-pwa-btn').classList.add('hidden');
     }
 
-    // --- VISOR DE EXCEL DE REPUESTOS ---
-    const DEFAULT_PARTS_DRIVE_URL = 'https://docs.google.com/spreadsheets/d/1AtXVQoG4jR5CcO676TQBMHZp8y5YutfS/edit?usp=sharing&ouid=102760176763954949861&rtpof=true&sd=true';
-    const PARTS_FILE_ID = '1AtXVQoG4jR5CcO676TQBMHZp8y5YutfS';
-    const PARTS_STORAGE_KEY = 'planos_parts_excel_v2';
-    let partsData = {
-      fileName: 'Repuestos Máquinas (Google Drive)',
-      driveUrl: DEFAULT_PARTS_DRIVE_URL,
-      sheets: {}, // { nombreHoja: [ [celda1, celda2...], ... ] }
-      lastFetched: 0
-    };
-
-    try {
-      const savedParts = JSON.parse(localStorage.getItem(PARTS_STORAGE_KEY) || '{}');
-      if (savedParts && typeof savedParts === 'object') {
-        partsData = Object.assign(partsData, savedParts);
-      }
-      if (!partsData.driveUrl) partsData.driveUrl = DEFAULT_PARTS_DRIVE_URL;
-    } catch (e) {}
-
-    function savePartsData() {
     // --- VISOR DE EXCEL DE REPUESTOS (CONECTADO A CARPETA DE DRIVE) ---
     const DEFAULT_PARTS_FOLDER_URL = 'https://drive.google.com/drive/folders/1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo?usp=sharing';
     const DEFAULT_PARTS_FOLDER_ID = '1TmhIF_M_3p8yWUCekZlAAAmjq0VpoSHo';
