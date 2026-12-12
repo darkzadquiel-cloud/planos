@@ -312,7 +312,7 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
-    const APP_VERSION = '1.1.5';
+    const APP_VERSION = '1.1.6';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -1425,7 +1425,13 @@
 
       try {
         const res = await fetchAppsScript({ partsFolderId: folderId });
-        if (res && res.ok && res.data) {
+        if (res && res.ok && res.sheets && Object.keys(res.sheets).length > 0) {
+          partsData.fileName = res.name || 'Repuestos (Drive)';
+          partsData.sheets = res.sheets;
+          partsData.lastFetched = Date.now();
+          savePartsData();
+          return true;
+        } else if (res && res.ok && res.data) {
           const binary = atob(res.data);
           const bytes = new Uint8Array(binary.length);
           for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -1446,6 +1452,7 @@
           }
         } else if (res && res.error) {
           subtitle.textContent = res.error;
+          showToast('⚠️ ' + res.error);
         }
       } catch (e) {
         // Fallback abajo a vista embebida de carpeta
