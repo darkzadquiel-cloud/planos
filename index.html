@@ -328,7 +328,7 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
-    const APP_VERSION = '1.2.2';
+    const APP_VERSION = '1.2.4';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -735,6 +735,8 @@
         updateFilterDropdowns();
         render();
         if (!silent) showToast(`✅ ${state.items.length} planos actualizados`);
+        // Precarga silenciosa del Excel de repuestos en segundo plano
+        fetchPartsFromDrive(false).catch(() => {});
       } catch (err) {
         document.getElementById('sync-status').textContent = state.items.length
           ? `Modo sin conexión • ${state.items.length} planos`
@@ -1533,19 +1535,54 @@
       document.getElementById('parts-url-input').value = partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL;
       togglePartsConfig(false);
 
-      refreshPartsUI();
-      const loaded = await fetchPartsFromDrive(false);
-      if (loaded) refreshPartsUI();
+      const hasCached = Object.keys(partsData.sheets || {}).length > 0;
+      if (hasCached) refreshPartsUI();
+
+      try {
+        let loaded = await fetchPartsFromDrive(!hasCached);
+        if (!loaded && !hasCached) {
+          loaded = await fetchPartsFromDrive(true);
+        }
+      } finally {
+        refreshPartsUI();
+      }
     }
 
-    function savePartsUrl() {
-      const url = document.getElementById('parts-url-input').value.trim() || DEFAULT_PARTS_FOLDER_URL;
-      partsData.driveUrl = url;
-      partsData.sheets = {};
-      partsData.lastFetched = 0;
-      savePartsData();
-      togglePartsConfig(false);
-      refreshPartsFromFolder();
+    function refreshPartsUI() {
+      const sheetNames = Object.keys(partsData.sheets || {});
+      const toolbar = document.getElementById('parts-toolbar');
+      const subtitle = document.getElementById('parts-subtitle');
+      const body = document.getElementById('parts-body');
+      const sel = document.getElementById('parts-sheet-select');
+      const driveBtn = document.getElementById('parts-drive-btn');
+
+      if (partsData.driveUrl) {
+        driveBtn.href = partsData.driveUrl;
+      }
+
+      if (sheetNames.length > 0) {
+        subtitle.textContent = `📄 ${partsData.fileName || 'Excel de Repuestos'} • ${sheetNames.length} hoja${sheetNames.length === 1 ? '' : 's'}`;
+        toolbar.classList.remove('hidden');
+        toolbar.classList.add('flex');
+        const prevSheet = sel.value;
+        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+        if (sheetNames.includes(prevSheet)) sel.value = prevSheet;
+        renderPartsTable();
+      } else {
+        toolbar.classList.add('hidden');
+        toolbar.classList.remove('flex');
+        subtitle.textContent = 'No se encontró archivo Excel en la carpeta';
+        body.innerHTML = `
+          <div class="text-center py-8 px-4 space-y-3">
+            <div class="text-4xl">📊</div>
+            <p class="text-sm font-bold text-slate-200">No se pudo cargar automáticamente el Excel</p>
+            <p class="text-xs text-slate-400 max-w-md mx-auto">Pulsa <b>🔄</b> arriba para reintentar o carga el archivo manualmente desde tu dispositivo:</p>
+            <div class="flex flex-wrap justify-center gap-2 pt-2">
+              <button onclick="refreshPartsFromFolder()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">🔄 Reintentar desde Drive</button>
+              <button onclick="togglePartsConfig(true)" class="px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 font-bold text-xs">📂 Subir Excel manual</button>
+            </div>
+          </div>`;
+      }
     }
 
     function handlePartsExcelUpload(file) {
@@ -1553,7 +1590,8 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
-          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
           const sheets = {};
           wb.SheetNames.forEach(name => {
             const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
@@ -1565,39 +1603,25 @@
           savePartsData();
           togglePartsConfig(false);
           refreshPartsUI();
-          showToast(`✅ Excel "${file.name}" cargado`);
+          showToast(`✅ "${file.name}" cargado correctamente`);
         } catch (err) {
-          showToast('❌ No se pudo leer el archivo Excel');
+          showToast('❌ Error al leer el archivo Excel');
         }
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function refreshPartsUI() {
-      const sheetNames = Object.keys(partsData.sheets || {});
-      const driveBtn = document.getElementById('parts-drive-btn');
-      const toolbar = document.getElementById('parts-toolbar');
-      const subtitle = document.getElementById('parts-subtitle');
-
-      driveBtn.href = partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL;
-      driveBtn.classList.remove('hidden');
-
-      if (sheetNames.length > 0) {
-        subtitle.textContent = `📄 ${partsData.fileName || 'Repuestos'} (${sheetNames.length} hoja${sheetNames.length === 1 ? '' : 's'})`;
-        toolbar.classList.remove('hidden');
-        toolbar.classList.add('flex');
-        const sel = document.getElementById('parts-sheet-select');
-        const prev = sel.value;
-        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
-        if (sheetNames.includes(prev)) sel.value = prev;
-        renderPartsTable();
-      } else {
-        subtitle.textContent = 'Carpeta de Repuestos en Google Drive';
-        toolbar.classList.add('hidden');
-        const folderId = extractDriveIdFromUrl(partsData.driveUrl || DEFAULT_PARTS_FOLDER_URL);
-        document.getElementById('parts-body').innerHTML = `
-          <iframe src="https://drive.google.com/embeddedfolderview?id=${folderId}#list" class="w-full h-full min-h-[65vh] rounded-xl border border-slate-800 bg-white"></iframe>`;
+    async function savePartsUrl() {
+      const url = document.getElementById('parts-url-input').value.trim();
+      if (!url) {
+        showToast('⚠️ Pega un enlace válido de Google Drive');
+        return;
       }
+      partsData.driveUrl = url;
+      partsData.sheets = {};
+      savePartsData();
+      togglePartsConfig(false);
+      await refreshPartsFromFolder();
     }
 
     function renderPartsTable() {
