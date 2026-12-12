@@ -63,8 +63,8 @@
         </button>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.0</span>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos <span onclick="registerDevEasterEgg()" class="select-none">Técnicos</span></h1>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.2</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
@@ -282,8 +282,21 @@
   <!-- Toast Flotante -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
+  <!-- Modal Easter Egg Desarrollador -->
+  <div id="dev-easter-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeModal('dev-easter-modal')">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-xs w-full p-6 text-center space-y-3 shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-2xl mx-auto">⚡</div>
+      <div class="space-y-1">
+        <p class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Créditos del Sistema</p>
+        <h4 class="font-extrabold text-white text-base leading-snug">App desarrollada por<br>Ivan Zuñiga</h4>
+        <p class="text-xs font-semibold text-slate-300">Especialista Eléctrico</p>
+      </div>
+      <button onclick="closeModal('dev-easter-modal')" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">Cerrar</button>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = '1.3.0';
+    const APP_VERSION = '1.3.2';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -320,6 +333,7 @@
 
     function showToast(msg) {
       const t = document.getElementById('toast');
+      if (!t) return;
       t.textContent = msg;
       t.classList.remove('hidden');
       clearTimeout(t._tm);
@@ -328,11 +342,25 @@
 
     function closeModal(id) {
       const m = document.getElementById(id);
+      if (!m) return;
       m.classList.add('hidden');
       m.classList.remove('flex');
     }
 
-    // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
+    let devTapCount = 0;
+    let devTapTimer = null;
+    function registerDevEasterEgg() {
+      devTapCount++;
+      clearTimeout(devTapTimer);
+      devTapTimer = setTimeout(() => { devTapCount = 0; }, 2500);
+      if (devTapCount >= 10) {
+        devTapCount = 0;
+        const m = document.getElementById('dev-easter-modal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+
     async function checkAppUpdate(manual = false) {
       if (!navigator.onLine) {
         if (manual) showToast('⚠️ Sin conexión a internet');
