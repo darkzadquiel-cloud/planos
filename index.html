@@ -58,11 +58,14 @@
   <header class="sticky top-0 z-30 w-full bg-[#090d16]/95 backdrop-blur-md border-b border-slate-800/80 px-3.5 py-3">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <button id="brand-icon-btn" title="Planos Técnicos" class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg shrink-0 select-none">
+        <button id="brand-icon-btn" onclick="checkAppUpdate(true)" title="Buscar actualización de la app" class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg shrink-0 select-none active:scale-95 transition">
           ⚡
         </button>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.1.0</span>
+          </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
       </div>
@@ -223,10 +226,26 @@
     </div>
   </div>
 
+  <!-- Banner Flotante de Actualización Automática -->
+  <div id="update-banner" class="fixed bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:max-w-sm z-50 hidden items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-slate-900/95 backdrop-blur-md border border-amber-500/70 shadow-2xl shadow-amber-500/20">
+    <div class="min-w-0">
+      <div class="text-xs font-extrabold text-amber-300">🆕 Nueva versión <span id="new-ver-label"></span></div>
+      <div class="text-[11px] text-slate-400 truncate">Toca para aplicar las mejoras sin perder datos</div>
+    </div>
+    <button onclick="applyAppUpdate()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0 shadow-lg">
+      Actualizar
+    </button>
+  </div>
+
   <!-- Toast Flotante -->
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
+    const APP_VERSION = '1.1.0';
+    if (document.getElementById('app-ver-badge')) {
+      document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
+    }
+
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
@@ -271,6 +290,55 @@
       const m = document.getElementById(id);
       m.classList.add('hidden');
       m.classList.remove('flex');
+    }
+
+    // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
+    async function checkAppUpdate(manual = false) {
+      if (!navigator.onLine) {
+        if (manual) showToast('⚠️ Sin conexión a internet');
+        return;
+      }
+      try {
+        const probeUrl = location.pathname.endsWith('/') ? 'index.html' : location.pathname.split('/').pop() || 'index.html';
+        const res = await fetch(probeUrl + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const html = await res.text();
+        const match = html.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        if (match && match[1] && match[1] !== APP_VERSION) {
+          const banner = document.getElementById('update-banner');
+          document.getElementById('new-ver-label').textContent = 'v' + match[1];
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+          return;
+        }
+        if (manual) showToast('✅ Ya tienes la última versión (v' + APP_VERSION + ')');
+      } catch (e) {
+        if (manual) showToast('⚠️ No se pudo verificar actualización');
+      }
+    }
+
+    async function applyAppUpdate() {
+      showToast('🔄 Actualizando aplicación...');
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const r of regs) await r.update();
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) await caches.delete(k);
+        }
+      } catch (e) {}
+      const url = new URL(location.href);
+      url.searchParams.set('v', Date.now());
+      location.replace(url.toString());
+    }
+
+    if (location.protocol.startsWith('http')) {
+      setTimeout(() => checkAppUpdate(false), 2500);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkAppUpdate(false);
+      });
     }
 
     // --- DETECCIÓN GLOBAL DE TIPO (ELÉCTRICO VS MECÁNICO) ---
@@ -551,7 +619,7 @@
       }
     }
 
-    // --- PULL-TO-REFRESH (DESLIZAR HACIA ABAJO PARA ACTUALIZAR) ---
+    // --- PULL-TO-REFRESH (DESLIZAR HACIA ABAJO PARA ACTUALIZAR DRIVE Y APP) ---
     (function initPullToRefresh() {
       let startY = 0;
       let pulling = false;
@@ -589,6 +657,7 @@
         const dy = e.changedTouches[0].clientY - startY;
         ind.style.transform = 'translateY(-100%)';
         if (dy > 95 && window.scrollY <= 2) {
+          checkAppUpdate(false);
           syncDrive(false);
         }
       }, { passive: true });
