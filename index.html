@@ -28,7 +28,6 @@
     .mono { font-family: 'JetBrains Mono', monospace; }
     .card-glow { background: linear-gradient(145deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.92)); border: 1px solid rgba(148, 163, 184, 0.14); }
     .card-glow:hover { border-color: rgba(245, 158, 11, 0.45); }
-    /* Evita que los select nativos de Android/Opera estiren el viewport */
     select.safe-select {
       width: 100% !important;
       max-width: 100% !important;
@@ -65,15 +64,18 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.1.0</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.2.2</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
-        <button id="install-pwa-btn" onclick="installPWA()" class="hidden px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1.5">
-          📲 <span class="hidden sm:inline">Instalar App</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="install-pwa-btn" onclick="installPWA()" class="hidden px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1">
+          📲 <span class="hidden sm:inline">Instalar</span>
+        </button>
+        <button onclick="openScriptUrlModal()" title="Configurar URL de Google Apps Script" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-bold transition">
+          🔗
         </button>
         <button onclick="openPartsModal()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1.5">
           📦 <span>Repuestos</span>
@@ -103,7 +105,7 @@
         <button onclick="setTypeFilter('mecanico')" id="flt-mecanico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">⚙️ Mecánico</button>
       </div>
 
-      <!-- Flex con w-0 flex-1: obliga a Android Chrome a respetar el 50% exacto sin desbordar -->
+      <!-- Selectores en grilla estricta 50%/50% -->
       <div class="flex items-center gap-2 w-full max-w-full overflow-hidden">
         <div class="w-0 flex-1 min-w-0">
           <select id="area-filter" onchange="onAreaChange()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
@@ -123,14 +125,29 @@
       </div>
     </section>
 
-    <!-- Árbol de Carpetas Contraído por Defecto -->
+    <!-- Árbol de Carpetas -->
     <section id="plans-container" class="space-y-2.5 pb-10 w-full"></section>
 
   </main>
 
+  <!-- Modal Configuración URL Apps Script -->
+  <div id="script-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">🔗 Puente Google Apps Script</span>
+        <button onclick="closeModal('script-modal')" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-400">Pega aquí la URL de aplicación web (<span class="mono text-slate-300">.../exec</span>) de tu Google Apps Script:</p>
+      <input id="script-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="resetScriptUrl()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Restaurar</button>
+        <button onclick="saveScriptUrl()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">Guardar y Sincronizar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Visor PDF Pantalla Completa Nativa -->
   <div id="pdf-modal" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;touch-action:none;" class="bg-[#070a10] hidden flex-col overflow-hidden select-none">
-    <!-- Barra superior flotante compacta -->
     <div class="px-3 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
       <div class="flex items-center gap-2 min-w-0 flex-1">
         <button onclick="closePDFViaBack()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">←</button>
@@ -158,7 +175,7 @@
       </div>
     </div>
 
-    <!-- Área Central del Plano (Pinch-to-Zoom + Pan + Swipe) -->
+    <!-- Área Central del Plano -->
     <div id="pdf-viewport" class="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden bg-[#05070c]">
       <div id="pdf-loading" class="text-center space-y-2 p-6">
         <div class="text-3xl animate-spin">⚙️</div>
@@ -170,7 +187,7 @@
       </div>
     </div>
 
-    <!-- Barra inferior con slider rápido de páginas y botones compactos -->
+    <!-- Barra inferior con slider rápido de páginas -->
     <div class="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center gap-2 shrink-0 z-20">
       <button onclick="changePDFPage(-1)" title="Página anterior" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">◀</button>
       
@@ -193,7 +210,6 @@
       <button onclick="changePDFPage(1)" title="Página siguiente" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">▶</button>
     </div>
 
-    <!-- Indicador flotante sutil al cambiar de página por deslizamiento -->
     <div id="pdf-swipe-badge" class="fixed bottom-16 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/40 text-amber-300 mono text-xs font-bold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-30">
       Página 1 / 1
     </div>
@@ -262,7 +278,7 @@
         </div>
       </div>
 
-      <!-- Panel de Configuración del Archivo Excel / Carpeta Drive -->
+      <!-- Panel de Configuración -->
       <div id="parts-config-panel" class="p-3.5 bg-slate-950/95 border-b border-slate-800 space-y-3 shrink-0 hidden">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="space-y-1.5">
@@ -282,7 +298,7 @@
         </div>
       </div>
 
-      <!-- Buscador y Selector de Hojas del Excel -->
+      <!-- Buscador y Selector de Hojas -->
       <div id="parts-toolbar" class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 hidden flex-wrap items-center gap-2 shrink-0">
         <div class="relative flex-1 min-w-[180px]">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
@@ -312,7 +328,7 @@
   <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
 
   <script>
-    const APP_VERSION = '1.1.6';
+    const APP_VERSION = '1.2.2';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -334,7 +350,7 @@
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       if (saved.items && Array.isArray(saved.items)) state.items = saved.items;
       if (saved.lastSync) state.lastSync = saved.lastSync;
-      state.scriptUrl = DEFAULT_SCRIPT_URL;
+      if (saved.scriptUrl && saved.scriptUrl.includes('/exec')) state.scriptUrl = saved.scriptUrl;
     } catch (e) {}
 
     let typeFilter = 'all';
@@ -361,6 +377,32 @@
       const m = document.getElementById(id);
       m.classList.add('hidden');
       m.classList.remove('flex');
+    }
+
+    function openScriptUrlModal() {
+      document.getElementById('script-url-input').value = state.scriptUrl || DEFAULT_SCRIPT_URL;
+      const m = document.getElementById('script-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function saveScriptUrl() {
+      const val = document.getElementById('script-url-input').value.trim();
+      if (!val || !val.includes('/exec')) {
+        showToast('⚠️ La URL debe terminar en /exec');
+        return;
+      }
+      state.scriptUrl = val;
+      saveState();
+      closeModal('script-modal');
+      syncDrive(false);
+    }
+
+    function resetScriptUrl() {
+      state.scriptUrl = DEFAULT_SCRIPT_URL;
+      saveState();
+      document.getElementById('script-url-input').value = DEFAULT_SCRIPT_URL;
+      showToast('URL restaurada');
     }
 
     // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
@@ -608,89 +650,100 @@
       document.getElementById('toggle-folders-btn').textContent = allExpanded ? '📁 Contraer todas' : '📂 Expandir todas';
 
       if (state.lastSync) {
-        document.getElementById('sync-status').textContent = `Actualizado: ${state.lastSync} • ${state.items.length} planos`;
+        document.getElementById('sync-status').textContent = `${state.items.length} planos • Sync ${state.lastSync}`;
       }
 
       if (!filtered.length) {
         container.innerHTML = `
           <div class="card-glow rounded-2xl p-8 text-center space-y-2">
             <div class="text-3xl">📭</div>
-            <p class="text-sm font-semibold text-slate-300">No se encontraron planos</p>
-            <p class="text-xs text-slate-500">Desliza hacia abajo para actualizar desde Google Drive o cambia el filtro.</p>
+            <p class="text-sm font-bold text-slate-200">No se encontraron planos</p>
+            <p class="text-xs text-slate-400">${state.items.length ? 'Prueba limpiar los filtros o cambiar la búsqueda.' : 'Desliza hacia abajo para sincronizar con Google Drive.'}</p>
           </div>`;
         return;
       }
 
       const tree = buildFolderTree(filtered);
-      const topKeys = Object.keys(tree.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const rootKeys = Object.keys(tree.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
       const forceOpen = Boolean(q);
-
-      container.innerHTML = topKeys.map(k => renderTreeNode(tree.children[k], 0, forceOpen)).join('');
+      container.innerHTML = rootKeys.map(k => renderTreeNode(tree.children[k], 0, forceOpen)).join('');
     }
 
-    // --- CONEXIÓN CON GOOGLE APPS SCRIPT ---
-    function fetchAppsScript(params = {}) {
-      const url = new URL(state.scriptUrl);
-      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+    // --- CONEXIÓN CON GOOGLE APPS SCRIPT (FETCH + JSONP HÍBRIDO) ---
+    function fetchAppsScriptJSONP(params = {}, timeoutMs = 45000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Tiempo de espera agotado al conectar con Google Drive'));
+        }, timeoutMs);
 
-      return fetch(url.toString(), { redirect: 'follow' })
-        .then(r => {
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          return r.json();
-        })
-        .catch(() => {
-          return new Promise((resolve, reject) => {
-            const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-            const script = document.createElement('script');
-            const timer = setTimeout(() => {
-              cleanup();
-              reject(new Error('Tiempo de espera agotado'));
-            }, 15000);
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          script.remove();
+        }
 
-            function cleanup() {
-              clearTimeout(timer);
-              delete window[cbName];
-              script.remove();
-            }
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
 
-            window[cbName] = (data) => {
-              cleanup();
-              resolve(data);
-            };
+        const url = new URL(state.scriptUrl);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        url.searchParams.set('callback', cbName);
 
-            url.searchParams.set('callback', cbName);
-            script.src = url.toString();
-            script.onerror = () => {
-              cleanup();
-              reject(new Error('No se pudo conectar con Drive'));
-            };
-            document.head.appendChild(script);
-          });
-        });
+        script.src = url.toString();
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('No se pudo conectar con Google Apps Script (revisa implementación/permisos)'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    async function fetchAppsScript(params = {}, timeoutMs = 45000) {
+      try {
+        return await fetchAppsScriptJSONP(params, timeoutMs);
+      } catch (jsonpErr) {
+        const url = new URL(state.scriptUrl);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(url.toString(), { redirect: 'follow', signal: ctrl.signal });
+          clearTimeout(t);
+          const txt = await res.text();
+          return JSON.parse(txt);
+        } catch (fetchErr) {
+          clearTimeout(t);
+          throw jsonpErr;
+        }
+      }
     }
 
     async function syncDrive(silent = false) {
       document.getElementById('sync-status').textContent = 'Sincronizando con Google Drive...';
       try {
-        const data = await fetchAppsScript();
+        const data = await fetchAppsScript({}, 30000);
         if (data.error) throw new Error(data.error);
-        if (Array.isArray(data.items)) {
-          state.items = data.items;
-          state.lastSync = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
-          saveState();
-          updateFilterDropdowns();
-          render();
-          if (!silent) showToast(`✅ ${state.items.length} planos sincronizados`);
-        }
+
+        state.items = data.items || [];
+        state.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveState();
+        updateFilterDropdowns();
+        render();
+        if (!silent) showToast(`✅ ${state.items.length} planos actualizados`);
       } catch (err) {
         document.getElementById('sync-status').textContent = state.items.length
-          ? `Modo caché (${state.items.length} planos)`
-          : 'Desliza hacia abajo para reintentar';
-        if (!silent) showToast('⚠️ ' + err.message);
+          ? `Modo sin conexión • ${state.items.length} planos`
+          : 'Sin conexión a Drive';
+        if (!silent) showToast('❌ ' + err.message);
       }
     }
 
-    // --- PULL-TO-REFRESH (DESLIZAR HACIA ABAJO PARA ACTUALIZAR DRIVE Y APP) ---
+    // --- PULL-TO-REFRESH ---
     (function initPullToRefresh() {
       let startY = 0;
       let pulling = false;
@@ -933,8 +986,14 @@
       document.getElementById('pdf-title').textContent = item.name.replace(/\.pdf$/i, '');
       document.getElementById('pdf-subtitle').textContent = item.section;
       document.getElementById('pdf-external-link').href = getPlanPermanentUrl(item);
-      document.getElementById('pdf-loading').classList.remove('hidden');
-      document.getElementById('pdf-loading-txt').textContent = 'Descargando plano...';
+
+      const loadingBox = document.getElementById('pdf-loading');
+      loadingBox.className = 'text-center space-y-2 p-6';
+      loadingBox.innerHTML = `
+        <div class="text-3xl animate-spin">⚙️</div>
+        <p id="pdf-loading-txt" class="text-xs text-slate-400">Descargando plano...</p>`;
+      loadingBox.classList.remove('hidden');
+
       document.getElementById('pdf-canvas-wrap').classList.add('hidden');
       document.getElementById('pdf-search-input').value = '';
       document.getElementById('pdf-search-count').classList.add('hidden');
@@ -957,7 +1016,7 @@
       };
 
       try {
-        const res = await fetchAppsScript({ fileId: item.id });
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
         if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo');
 
         const binary = atob(res.data);
@@ -967,7 +1026,7 @@
         const loadingTask = pdfjsLib.getDocument({ data: bytes });
         pdfState.doc = await loadingTask.promise;
 
-        document.getElementById('pdf-loading').classList.add('hidden');
+        loadingBox.classList.add('hidden');
         document.getElementById('pdf-canvas-wrap').classList.remove('hidden');
 
         await fitAndRenderPDF();
@@ -981,8 +1040,11 @@
           pdfState.textCache.push({ page: p, items: tc.items });
         }
       } catch (err) {
-        document.getElementById('pdf-loading-txt').innerHTML =
-          `⚠️ No se pudo abrir el visor integrado.<br><a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block mt-3 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>`;
+        loadingBox.className = 'text-center space-y-2 p-6';
+        loadingBox.innerHTML = `
+          <div class="text-3xl">⚠️</div>
+          <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
+          <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>`;
       }
     }
 
@@ -1009,7 +1071,6 @@
       const availH = Math.max(200, vpBox.clientHeight - 8);
       const fitScale = Math.min(availW / baseVp.width, availH / baseVp.height);
 
-      // Renderiza el buffer interno proporcional al zoom real (hasta 6500px por lado) para nitidez CAD total
       const deviceDpr = Math.min(window.devicePixelRatio || 1, 3);
       const desiredScale = fitScale * deviceDpr * Math.max(1, targetZoom);
       const maxCanvasPx = 6500;
@@ -1043,7 +1104,6 @@
         if (e && e.name === 'RenderingCancelledException') return;
       }
 
-      // Dibuja resaltados de búsqueda si hay consulta activa
       const hlLayer = document.getElementById('pdf-highlight-layer');
       hlLayer.innerHTML = '';
       if (pdfState.query) {
@@ -1293,7 +1353,6 @@
           const dx = e.changedTouches[0].clientX - startX;
           const dy = e.changedTouches[0].clientY - startY;
 
-          // Doble toque para hacer zoom 3.2x HD o restaurar
           if (!moved) {
             const now = Date.now();
             if (now - lastTap < 280) {
@@ -1312,7 +1371,6 @@
             lastTap = now;
           }
 
-          // Si está en vista normal (100%), deslizar horizontalmente cambia de página
           if (pdfState.scale <= 1.02 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
             changePDFPage(dx < 0 ? 1 : -1);
           }
@@ -1382,16 +1440,19 @@
     } catch (e) {}
 
     function extractDriveIdFromUrl(url) {
-      const m = String(url || '').match(/[-\w]{25,}/);
-      return m ? m[0] : DEFAULT_PARTS_FOLDER_ID;
+      const str = String(url || '').trim();
+      const byPath = str.match(/\/(?:folders|d)\/([-\w]{20,})/);
+      if (byPath) return byPath[1];
+      const byParam = str.match(/[?&]id=([-\w]{20,})/);
+      if (byParam) return byParam[1];
+      const generic = str.match(/[-\w]{25,}/);
+      return generic ? generic[0] : DEFAULT_PARTS_FOLDER_ID;
     }
 
     function savePartsData() {
       try {
         localStorage.setItem(PARTS_STORAGE_KEY, JSON.stringify(partsData));
-      } catch (e) {
-        // Si el Excel es muy grande para localStorage, sigue operando en memoria
-      }
+      } catch (e) {}
     }
 
     function togglePartsConfig(forceState) {
@@ -1454,9 +1515,7 @@
           subtitle.textContent = res.error;
           showToast('⚠️ ' + res.error);
         }
-      } catch (e) {
-        // Fallback abajo a vista embebida de carpeta
-      }
+      } catch (e) {}
       return false;
     }
 
