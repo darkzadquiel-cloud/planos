@@ -96,14 +96,14 @@
         <button onclick="setTypeFilter('mecanico')" id="flt-mecanico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">⚙️ Mecánico</button>
       </div>
 
-      <!-- Grid estricto 2 columnas para que los select NUNCA desborden la pantalla -->
-      <div class="grid grid-cols-2 gap-2 w-full">
-        <div class="min-w-0">
+      <!-- Flex con w-0 flex-1: obliga a Android Chrome a respetar el 50% exacto sin desbordar -->
+      <div class="flex items-center gap-2 w-full max-w-full overflow-hidden">
+        <div class="w-0 flex-1 min-w-0">
           <select id="area-filter" onchange="onAreaChange()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
             <option value="all">🏭 Todas las áreas</option>
           </select>
         </div>
-        <div class="min-w-0">
+        <div class="w-0 flex-1 min-w-0">
           <select id="section-filter" onchange="render()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
             <option value="all">📁 Todas las carpetas</option>
           </select>
@@ -312,12 +312,12 @@
         .map(it => it.section || 'General')
       )].sort();
 
-      const formatOptionLabel = (str, maxLen = 28) => {
+      const formatOptionLabel = (str, maxLen = 20) => {
         if (str.length <= maxLen) return str;
         return '…' + str.slice(str.length - (maxLen - 1));
       };
 
-      secSel.innerHTML = '<option value="all">📁 Todas las carpetas</option>' +
+      secSel.innerHTML = '<option value="all">📁 Carpetas</option>' +
         sections.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${formatOptionLabel(s)}</option>`).join('');
       if (sections.includes(prevSec)) secSel.value = prevSec;
     }
