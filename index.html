@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#090d16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Planos Técnicos & QR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #090d16; color: #e2e8f0; overscroll-behavior-y: contain; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .card-glow { background: linear-gradient(145deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.92)); border: 1px solid rgba(148, 163, 184, 0.14); }
+    .card-glow:hover { border-color: rgba(245, 158, 11, 0.45); }
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; background: white !important; color: black !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Indicador Pull-to-Refresh -->
+  <div id="ptr-indicator" class="fixed top-0 left-0 right-0 z-40 flex items-center justify-center pointer-events-none transition-transform duration-150 -translate-y-full">
+    <div class="mt-3 px-4 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/50 text-amber-300 text-xs font-bold shadow-xl flex items-center gap-2">
+      <span id="ptr-icon">⬇️</span>
+      <span id="ptr-text">Desliza para actualizar</span>
+    </div>
+  </div>
+
+  <!-- Barra Superior Compacta -->
+  <header class="sticky top-0 z-30 bg-[#090d16]/95 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="brand-icon-btn" title="Planos Técnicos" class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg shrink-0 select-none">
+          ⚡
+        </button>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos Técnicos</h1>
+          <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="install-pwa-btn" onclick="installPWA()" class="hidden px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1.5">
+          📲 <span class="hidden sm:inline">Instalar App</span>
+        </button>
+        <button onclick="openBatchPrintModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-amber-500/20">
+          🖨️ <span>Hoja QR</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-4 space-y-4">
+
+    <!-- Buscador y Filtros -->
+    <section class="card-glow rounded-2xl p-3.5 space-y-3">
+      <div class="relative">
+        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+        <input id="search-input" type="text" oninput="render()" placeholder="Buscar plano, máquina, código o carpeta..." class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl pl-10 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
+        <button id="clear-search" onclick="document.getElementById('search-input').value=''; render();" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
+      </div>
+
+      <!-- Filtros por Tipo y Área -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button onclick="setTypeFilter('all')" id="flt-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950">Todos</button>
+          <button onclick="setTypeFilter('electrico')" id="flt-electrico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">⚡ Eléctrico</button>
+          <button onclick="setTypeFilter('mecanico')" id="flt-mecanico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700">⚙️ Mecánico</button>
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <select id="area-filter" onchange="onAreaChange()" class="flex-1 sm:w-44 bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="all">🏭 Todas las áreas</option>
+          </select>
+          <select id="section-filter" onchange="render()" class="flex-1 sm:w-52 bg-slate-950/90 border border-slate-700/80 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+            <option value="all">📁 Todas las carpetas</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/70">
+        <span id="counter-label">0 planos</span>
+        <button onclick="toggleAllFolders()" id="toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-semibold">📂 Expandir todas</button>
+      </div>
+    </section>
+
+    <!-- Árbol de Carpetas Contraído por Defecto -->
+    <section id="plans-container" class="space-y-2.5 pb-10"></section>
+
+  </main>
+
+  <!-- Modal Visor PDF Pantalla Completa Nativa -->
+  <div id="pdf-modal" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;touch-action:none;" class="bg-[#070a10] hidden flex-col overflow-hidden select-none">
+    <!-- Barra superior flotante compacta -->
+    <div class="px-3 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <button onclick="closePDFViaBack()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">←</button>
+        <div class="min-w-0">
+          <h3 id="pdf-title" class="font-bold text-white text-xs sm:text-sm truncate">Plano</h3>
+          <div class="flex items-center gap-2 text-[10px] text-slate-400">
+            <span id="pdf-subtitle" class="truncate"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Buscador interno compacto -->
+      <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
+        <input id="pdf-search-input" type="text" placeholder="Buscar (KM1)..." onkeydown="if(event.key==='Enter') searchInPDF()" class="bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none w-24 sm:w-36 mono">
+        <button onclick="searchInPDF()" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[11px]">🔍</button>
+        <span id="pdf-search-count" class="mono text-[10px] text-amber-400 hidden">0/0</span>
+        <button id="pdf-prev-match" onclick="jumpMatch(-1)" class="hidden px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">▲</button>
+        <button id="pdf-next-match" onclick="jumpMatch(1)" class="hidden px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">▼</button>
+      </div>
+
+      <!-- Rotar y abrir en Drive -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="rotatePDF()" title="Rotar 90°" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">🔄</button>
+        <a id="pdf-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">↗</a>
+      </div>
+    </div>
+
+    <!-- Lienzo táctil CAD (Pinch-to-Zoom + Pan + Swipe de página sin deformar la app) -->
+    <div id="pdf-viewport" style="touch-action:none;" class="flex-1 w-full h-full overflow-hidden relative bg-[#070a10] flex items-center justify-center">
+      <div id="pdf-loading" class="text-center p-6">
+        <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+        <p class="text-sm text-slate-300 font-medium" id="pdf-loading-txt">Descargando plano...</p>
+      </div>
+      <div id="pdf-canvas-wrap" style="transform-origin:center center;will-change:transform;" class="relative hidden shadow-2xl">
+        <canvas id="pdf-canvas" class="block bg-white"></canvas>
+        <div id="pdf-highlight-layer" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </div>
+
+    <!-- Barra inferior discreta para navegar páginas y resetear zoom -->
+    <div class="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center justify-between gap-2 shrink-0 z-20">
+      <button onclick="changePDFPage(-1)" class="px-3.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold">◀ Ant</button>
+      <div class="flex items-center gap-2">
+        <span id="pdf-page-pill" class="mono text-xs text-amber-400 font-bold">Pág 1 / 1</span>
+        <button id="pdf-reset-zoom-btn" onclick="resetPDFTransform()" class="hidden px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 mono text-[10px] font-bold">100%</button>
+      </div>
+      <button onclick="changePDFPage(1)" class="px-3.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold">Sig ▶</button>
+    </div>
+
+    <!-- Indicador flotante sutil al cambiar de página por deslizamiento -->
+    <div id="pdf-swipe-badge" class="fixed bottom-16 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/40 text-amber-300 mono text-xs font-bold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-30">
+      Página 1 / 1
+    </div>
+  </div>
+
+  <!-- Modal Etiqueta QR Individual -->
+  <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Etiqueta QR Permanente</span>
+        <button onclick="closeModal('qr-modal')" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="bg-white rounded-xl p-4 inline-block mx-auto shadow-inner">
+        <div id="qr-single-box" class="flex justify-center"></div>
+      </div>
+      <div>
+        <h4 id="qr-plan-name" class="font-bold text-white text-sm"></h4>
+        <p id="qr-plan-section" class="text-xs text-slate-400 mt-0.5"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="downloadSingleQR()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">⬇️ Descargar PNG</button>
+        <button onclick="printSingleQR()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">🖨️ Imprimir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Impresión por Lotes -->
+  <div id="batch-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex-col p-3 sm:p-6">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full mx-auto flex-1 flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          <h3 class="font-bold text-white text-sm shrink-0">🖨️ Hoja QR</h3>
+          <select id="batch-folder-select" onchange="renderBatchQRCards()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-semibold max-w-xs sm:max-w-sm truncate focus:outline-none focus:border-amber-500">
+          </select>
+          <span id="batch-count-badge" class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 QRs</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="window.print()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Imprimir Hoja</button>
+          <button onclick="closeModal('batch-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto p-4 bg-slate-950">
+        <div id="print-area" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Flotante -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6ZedCtT0lwL0OSJAfw7_JGXdb4hj_RBeDtBjwYhMKRUcp7a982jJ8jyd9Hi0aYzNTRw/exec';
+    const STORAGE_KEY = 'planos_qr_state_v3';
+
+    let state = {
+      scriptUrl: DEFAULT_SCRIPT_URL,
+      items: [],
+      lastSync: null
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      if (saved.items && Array.isArray(saved.items)) state.items = saved.items;
+      if (saved.lastSync) state.lastSync = saved.lastSync;
+      if (saved.scriptUrl) state.scriptUrl = saved.scriptUrl;
+    } catch (e) {}
+
+    let typeFilter = 'all';
+    let openFolders = new Set();
+    let allExpanded = false;
+    let currentQRItem = null;
+    let deferredPrompt = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // --- DETECCIÓN GLOBAL DE TIPO (ELÉCTRICO VS MECÁNICO) ---
+    function detectType(item) {
+      const haystack = ((item.section || '') + ' ' + (item.name || '')).toLowerCase();
+      if (/el[eé]ctric|elec\b|^el[-_]|tablero|\bplc\b|potencia|variador|control/i.test(haystack)) {
+        return 'electrico';
+      }
+      return 'mecanico';
+    }
+
+    function setTypeFilter(t) {
+      typeFilter = t;
+      ['all', 'electrico', 'mecanico'].forEach(k => {
+        const btn = document.getElementById('flt-' + k);
+        if (k === t) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700';
+        }
+      });
+      render();
+    }
+
+    function updateFilterDropdowns() {
+      const areaSel = document.getElementById('area-filter');
+      const secSel = document.getElementById('section-filter');
+      const prevArea = areaSel.value;
+      const prevSec = secSel.value;
+
+      const areas = [...new Set(state.items.map(it => (it.section || 'General').split(' / ')[0].trim()))].sort();
+      areaSel.innerHTML = '<option value="all">🏭 Todas las áreas</option>' +
+        areas.map(a => `<option value="${a}">${a}</option>`).join('');
+      if (areas.includes(prevArea)) areaSel.value = prevArea;
+
+      const selectedArea = areaSel.value;
+      const sections = [...new Set(state.items
+        .filter(it => selectedArea === 'all' || (it.section || '').split(' / ')[0].trim() === selectedArea)
+        .map(it => it.section || 'General')
+      )].sort();
+
+      secSel.innerHTML = '<option value="all">📁 Todas las carpetas</option>' +
+        sections.map(s => `<option value="${s}">${s}</option>`).join('');
+      if (sections.includes(prevSec)) secSel.value = prevSec;
+    }
+
+    function onAreaChange() {
+      document.getElementById('section-filter').value = 'all';
+      updateFilterDropdowns();
+      render();
+    }
+
+    function getFilteredItems() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const areaVal = document.getElementById('area-filter').value;
+      const secVal = document.getElementById('section-filter').value;
+
+      document.getElementById('clear-search').classList.toggle('hidden', !q);
+
+      return state.items.filter(it => {
+        const t = detectType(it);
+        if (typeFilter !== 'all' && t !== typeFilter) return false;
+        const rootArea = (it.section || 'General').split(' / ')[0].trim();
+        if (areaVal !== 'all' && rootArea !== areaVal) return false;
+        if (secVal !== 'all' && (it.section || 'General') !== secVal) return false;
+        if (q) {
+          const blob = `${it.name} ${it.section} ${t}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function toggleFolder(sec) {
+      if (openFolders.has(sec)) openFolders.delete(sec);
+      else openFolders.add(sec);
+      render();
+    }
+
+    function toggleAllFolders() {
+      const filtered = getFilteredItems();
+      const allPaths = new Set();
+      filtered.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let acc = '';
+        parts.forEach(p => {
+          acc = acc ? `${acc} / ${p}` : p;
+          allPaths.add(acc);
+        });
+      });
+
+      if (allExpanded) {
+        openFolders.clear();
+        allExpanded = false;
+      } else {
+        allPaths.forEach(p => openFolders.add(p));
+        allExpanded = true;
+      }
+      render();
+    }
+
+    function buildFolderTree(items) {
+      const root = { name: 'root', path: '', children: {}, files: [], totalCount: 0 };
+      items.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let node = root;
+        node.totalCount++;
+        parts.forEach(part => {
+          const nextPath = node.path ? `${node.path} / ${part}` : part;
+          if (!node.children[part]) {
+            node.children[part] = { name: part, path: nextPath, children: {}, files: [], totalCount: 0 };
+          }
+          node = node.children[part];
+          node.totalCount++;
+        });
+        node.files.push(it);
+      });
+      return root;
+    }
+
+    function renderTreeNode(node, depth, forceOpen) {
+      const childKeys = Object.keys(node.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const files = [...node.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const isOpen = forceOpen || openFolders.has(node.path);
+      const safePath = node.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const isRootLevel = depth === 0;
+
+      const wrapperClass = isRootLevel
+        ? 'card-glow rounded-2xl overflow-hidden'
+        : 'border-l-2 border-slate-800/90 ml-2.5 sm:ml-4 pl-2.5 sm:pl-3 mt-1.5';
+
+      const headerBtnClass = isRootLevel
+        ? 'w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-800/40 transition'
+        : 'w-full px-3 py-2.5 rounded-xl bg-slate-900/65 hover:bg-slate-800/75 border border-slate-800/80 flex items-center justify-between gap-2 text-left transition';
+
+      let childrenHtml = '';
+      if (isOpen) {
+        const subFoldersHtml = childKeys.map(k => renderTreeNode(node.children[k], depth + 1, forceOpen)).join('');
+        const filesHtml = files.map(it => {
+          const t = detectType(it);
+          const badge = t === 'electrico'
+            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
+            : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>';
+          return `
+            <div class="bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-1.5">
+              <div class="flex items-start sm:items-center gap-2 min-w-0">
+                ${badge}
+                <div class="min-w-0">
+                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">📄 ${it.name.replace(/\.pdf$/i, '')}</div>
+                  <div class="text-[10px] text-slate-500">Actualizado: ${it.updated || '—'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                <button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">
+                  👁️ Ver Plano
+                </button>
+                <button onclick="openSingleQR('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                  📱 QR
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+
+        childrenHtml = isRootLevel
+          ? `<div class="px-3 pb-3.5 pt-1.5 border-t border-slate-800/70 bg-slate-950/35">${subFoldersHtml}${filesHtml}</div>`
+          : `<div class="pt-0.5">${subFoldersHtml}${filesHtml}</div>`;
+      }
+
+      return `
+        <div class="${wrapperClass}">
+          <button onclick="toggleFolder('${safePath}')" class="${headerBtnClass}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="${isRootLevel ? 'text-amber-400 text-lg' : 'text-amber-300/90 text-base'} shrink-0">${isOpen ? '📂' : '📁'}</span>
+              <span class="${isRootLevel ? 'font-extrabold text-sm sm:text-base text-white' : 'font-bold text-xs sm:text-sm text-slate-100'} truncate">${node.name}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${node.totalCount}</span>
+              <span class="text-slate-400 text-xs transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}">▼</span>
+            </div>
+          </button>
+          ${childrenHtml}
+        </div>`;
+    }
+
+    function render() {
+      const container = document.getElementById('plans-container');
+      const filtered = getFilteredItems();
+      const q = document.getElementById('search-input').value.trim();
+
+      document.getElementById('counter-label').textContent = `${filtered.length} plano${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('toggle-folders-btn').textContent = allExpanded ? '📁 Contraer todas' : '📂 Expandir todas';
+
+      if (state.lastSync) {
+        document.getElementById('sync-status').textContent = `Actualizado: ${state.lastSync} • ${state.items.length} planos`;
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="card-glow rounded-2xl p-8 text-center space-y-2">
+            <div class="text-3xl">📭</div>
+            <p class="text-sm font-semibold text-slate-300">No se encontraron planos</p>
+            <p class="text-xs text-slate-500">Desliza hacia abajo para actualizar desde Google Drive o cambia el filtro.</p>
+          </div>`;
+        return;
+      }
+
+      const tree = buildFolderTree(filtered);
+      const topKeys = Object.keys(tree.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const forceOpen = Boolean(q);
+
+      container.innerHTML = topKeys.map(k => renderTreeNode(tree.children[k], 0, forceOpen)).join('');
+    }
+
+    // --- CONEXIÓN CON GOOGLE APPS SCRIPT ---
+    function fetchAppsScript(params = {}) {
+      const url = new URL(state.scriptUrl);
+      Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+
+      return fetch(url.toString(), { redirect: 'follow' })
+        .then(r => {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .catch(() => {
+          return new Promise((resolve, reject) => {
+            const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+            const script = document.createElement('script');
+            const timer = setTimeout(() => {
+              cleanup();
+              reject(new Error('Tiempo de espera agotado'));
+            }, 15000);
+
+            function cleanup() {
+              clearTimeout(timer);
+              delete window[cbName];
+              script.remove();
+            }
+
+            window[cbName] = (data) => {
+              cleanup();
+              resolve(data);
+            };
+
+            url.searchParams.set('callback', cbName);
+            script.src = url.toString();
+            script.onerror = () => {
+              cleanup();
+              reject(new Error('No se pudo conectar con Drive'));
+            };
+            document.head.appendChild(script);
+          });
+        });
+    }
+
+    async function syncDrive(silent = false) {
+      document.getElementById('sync-status').textContent = 'Sincronizando con Google Drive...';
+      try {
+        const data = await fetchAppsScript();
+        if (data.error) throw new Error(data.error);
+        if (Array.isArray(data.items)) {
+          state.items = data.items;
+          state.lastSync = new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+          saveState();
+          updateFilterDropdowns();
+          render();
+          if (!silent) showToast(`✅ ${state.items.length} planos sincronizados`);
+        }
+      } catch (err) {
+        document.getElementById('sync-status').textContent = state.items.length
+          ? `Modo caché (${state.items.length} planos)`
+          : 'Desliza hacia abajo para reintentar';
+        if (!silent) showToast('⚠️ ' + err.message);
+      }
+    }
+
+    // --- PULL-TO-REFRESH (DESLIZAR HACIA ABAJO PARA ACTUALIZAR) ---
+    (function initPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const ind = document.getElementById('ptr-indicator');
+      const txt = document.getElementById('ptr-text');
+      const ico = document.getElementById('ptr-icon');
+
+      window.addEventListener('touchstart', (e) => {
+        if (!document.getElementById('pdf-modal').classList.contains('hidden')) return;
+        if (window.scrollY <= 2 && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const dy = e.touches[0].clientY - startY;
+        if (dy > 15 && window.scrollY <= 2) {
+          const offset = Math.min(dy * 0.45, 75);
+          ind.style.transform = `translateY(${offset - 45}px)`;
+          if (dy > 95) {
+            ico.textContent = '🔄';
+            txt.textContent = 'Suelta para actualizar';
+          } else {
+            ico.textContent = '⬇️';
+            txt.textContent = 'Desliza para actualizar';
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const dy = e.changedTouches[0].clientY - startY;
+        ind.style.transform = 'translateY(-100%)';
+        if (dy > 95 && window.scrollY <= 2) {
+          syncDrive(false);
+        }
+      }, { passive: true });
+    })();
+
+    // --- ETIQUETAS QR PERMANENTES ---
+    function getPlanPermanentUrl(item) {
+      return item.viewUrl || item.url;
+    }
+
+    function openSingleQR(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+      currentQRItem = item;
+      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.pdf$/i, '');
+      document.getElementById('qr-plan-section').textContent = item.section;
+
+      const box = document.getElementById('qr-single-box');
+      box.innerHTML = '';
+      new QRCode(box, {
+        text: getPlanPermanentUrl(item),
+        width: 190,
+        height: 190,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      const m = document.getElementById('qr-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function downloadSingleQR() {
+      const canvas = document.querySelector('#qr-single-box canvas');
+      if (!canvas || !currentQRItem) return;
+      const a = document.createElement('a');
+      a.download = `QR_${currentQRItem.name.replace(/\.pdf$/i, '')}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    function printSingleQR() {
+      if (!currentQRItem) return;
+      const sel = document.getElementById('batch-folder-select');
+      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.pdf$/i, '')}</option>`;
+      document.getElementById('batch-count-badge').textContent = '1 QR';
+
+      const area = document.getElementById('print-area');
+      area.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'border-2 border-black p-4 rounded-xl text-center bg-white text-black max-w-xs mx-auto';
+      const qDiv = document.createElement('div');
+      qDiv.className = 'flex justify-center mb-2';
+      card.appendChild(qDiv);
+      new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
+      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.pdf$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
+      area.appendChild(card);
+      closeModal('qr-modal');
+      const bm = document.getElementById('batch-modal');
+      bm.classList.remove('hidden');
+      bm.classList.add('flex');
+      setTimeout(() => window.print(), 300);
+    }
+
+    function openBatchPrintModal() {
+      if (!state.items.length) {
+        showToast('No hay planos cargados para generar QR');
+        return;
+      }
+
+      // Construye todas las rutas padre y subcarpetas disponibles
+      const folderPaths = new Set();
+      state.items.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let acc = '';
+        parts.forEach(p => {
+          acc = acc ? `${acc} / ${p}` : p;
+          folderPaths.add(acc);
+        });
+      });
+
+      const sortedPaths = [...folderPaths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const sel = document.getElementById('batch-folder-select');
+      const activeSec = document.getElementById('section-filter').value;
+      const activeArea = document.getElementById('area-filter').value;
+
+      sel.innerHTML =
+        `<option value="__filtered__">🔍 Filtro actual de la pantalla (${getFilteredItems().length})</option>` +
+        sortedPaths.map(p => {
+          const cnt = state.items.filter(it => (it.section || 'General') === p || (it.section || 'General').startsWith(p + ' / ')).length;
+          return `<option value="${p}">📁 ${p} (${cnt})</option>`;
+        }).join('');
+
+      if (activeSec !== 'all' && sortedPaths.includes(activeSec)) {
+        sel.value = activeSec;
+      } else if (activeArea !== 'all' && sortedPaths.includes(activeArea)) {
+        sel.value = activeArea;
+      } else if (sortedPaths.length) {
+        sel.value = sortedPaths[0];
+      }
+
+      renderBatchQRCards();
+      const bm = document.getElementById('batch-modal');
+      bm.classList.remove('hidden');
+      bm.classList.add('flex');
+    }
+
+    function renderBatchQRCards() {
+      const selVal = document.getElementById('batch-folder-select').value;
+      const items = selVal === '__filtered__'
+        ? getFilteredItems()
+        : state.items.filter(it => {
+            const sec = it.section || 'General';
+            return sec === selVal || sec.startsWith(selVal + ' / ');
+          });
+
+      document.getElementById('batch-count-badge').textContent = `${items.length} QR${items.length === 1 ? '' : 's'}`;
+      const area = document.getElementById('print-area');
+      area.innerHTML = '';
+
+      if (!items.length) {
+        area.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-8">No hay planos en esta selección.</div>`;
+        return;
+      }
+
+      items.forEach(it => {
+        const card = document.createElement('div');
+        card.className = 'border border-slate-700 bg-white text-black p-3 rounded-xl text-center flex flex-col items-center justify-between';
+        const qDiv = document.createElement('div');
+        qDiv.className = 'mb-2';
+        card.appendChild(qDiv);
+        new QRCode(qDiv, { text: getPlanPermanentUrl(it), width: 115, height: 115, correctLevel: QRCode.CorrectLevel.L });
+        const meta = document.createElement('div');
+        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.pdf$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
+        card.appendChild(meta);
+        area.appendChild(card);
+      });
+    }
+
+    // --- VISOR PDF PANTALLA COMPLETA NATIVA ---
+    let pdfState = {
+      doc: null,
+      pageNum: 1,
+      scale: 1,
+      tx: 0,
+      ty: 0,
+      rotation: 0,
+      textCache: [],
+      matches: [],
+      matchIdx: -1,
+      query: ''
+    };
+
+    function setViewportZoomLock(locked) {
+      let meta = document.querySelector('meta[name="viewport"]');
+      if (!meta) return;
+      meta.setAttribute('content', locked
+        ? 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover'
+        : 'width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover'
+      );
+    }
+
+    function applyZoomTransform() {
+      const wrap = document.getElementById('pdf-canvas-wrap');
+      if (!wrap) return;
+      wrap.style.transform = `translate3d(${pdfState.tx}px, ${pdfState.ty}px, 0) scale(${pdfState.scale})`;
+      const resetBtn = document.getElementById('pdf-reset-zoom-btn');
+      if (resetBtn) {
+        if (pdfState.scale > 1.05) {
+          resetBtn.textContent = `${Math.round(pdfState.scale * 100)}% ✕`;
+          resetBtn.classList.remove('hidden');
+        } else {
+          resetBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function resetPDFTransform() {
+      pdfState.scale = 1;
+      pdfState.tx = 0;
+      pdfState.ty = 0;
+      applyZoomTransform();
+    }
+
+    function showSwipeBadge() {
+      const b = document.getElementById('pdf-swipe-badge');
+      if (!b || !pdfState.doc) return;
+      b.textContent = `Página ${pdfState.pageNum} / ${pdfState.doc.numPages}`;
+      b.style.opacity = '1';
+      clearTimeout(b._tm);
+      b._tm = setTimeout(() => { b.style.opacity = '0'; }, 1200);
+    }
+
+    async function openPDF(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+      setViewportZoomLock(true);
+
+      if (!history.state || !history.state.pdfViewer) {
+        history.pushState({ pdfViewer: true }, '');
+      }
+
+      document.getElementById('pdf-title').textContent = item.name.replace(/\.pdf$/i, '');
+      document.getElementById('pdf-subtitle').textContent = item.section;
+      document.getElementById('pdf-external-link').href = getPlanPermanentUrl(item);
+      document.getElementById('pdf-loading').classList.remove('hidden');
+      document.getElementById('pdf-loading-txt').textContent = 'Descargando plano...';
+      document.getElementById('pdf-canvas-wrap').classList.add('hidden');
+      document.getElementById('pdf-search-input').value = '';
+      document.getElementById('pdf-search-count').classList.add('hidden');
+      document.getElementById('pdf-prev-match').classList.add('hidden');
+      document.getElementById('pdf-next-match').classList.add('hidden');
+
+      pdfState = {
+        doc: null,
+        pageNum: 1,
+        scale: 1,
+        tx: 0,
+        ty: 0,
+        rotation: 0,
+        textCache: [],
+        matches: [],
+        matchIdx: -1,
+        query: ''
+      };
+
+      try {
+        const res = await fetchAppsScript({ fileId: item.id });
+        if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo');
+
+        const binary = atob(res.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const loadingTask = pdfjsLib.getDocument({ data: bytes });
+        pdfState.doc = await loadingTask.promise;
+
+        document.getElementById('pdf-loading').classList.add('hidden');
+        document.getElementById('pdf-canvas-wrap').classList.remove('hidden');
+
+        await fitAndRenderPDF();
+        showSwipeBadge();
+
+        // Indexa texto en segundo plano para búsquedas (ej: KM1)
+        pdfState.textCache = [];
+        for (let p = 1; p <= pdfState.doc.numPages; p++) {
+          const page = await pdfState.doc.getPage(p);
+          const tc = await page.getTextContent();
+          pdfState.textCache.push({ page: p, items: tc.items });
+        }
+      } catch (err) {
+        document.getElementById('pdf-loading-txt').innerHTML =
+          `⚠️ No se pudo abrir el visor integrado.<br><a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block mt-3 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>`;
+      }
+    }
+
+    async function fitAndRenderPDF() {
+      if (!pdfState.doc) return;
+      resetPDFTransform();
+      await renderPDFPage();
+    }
+
+    async function renderPDFPage() {
+      if (!pdfState.doc) return;
+      const page = await pdfState.doc.getPage(pdfState.pageNum);
+      const vpBox = document.getElementById('pdf-viewport');
+      const baseVp = page.getViewport({ scale: 1, rotation: pdfState.rotation });
+
+      const availW = Math.max(200, vpBox.clientWidth - 8);
+      const availH = Math.max(200, vpBox.clientHeight - 8);
+      const fitScale = Math.min(availW / baseVp.width, availH / baseVp.height);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+      const cssVp = page.getViewport({ scale: fitScale, rotation: pdfState.rotation });
+      const renderVp = page.getViewport({ scale: fitScale * dpr, rotation: pdfState.rotation });
+
+      const canvas = document.getElementById('pdf-canvas');
+      const wrap = document.getElementById('pdf-canvas-wrap');
+      const ctx = canvas.getContext('2d');
+
+      canvas.width = Math.floor(renderVp.width);
+      canvas.height = Math.floor(renderVp.height);
+      canvas.style.width = `${Math.floor(cssVp.width)}px`;
+      canvas.style.height = `${Math.floor(cssVp.height)}px`;
+      wrap.style.width = `${Math.floor(cssVp.width)}px`;
+      wrap.style.height = `${Math.floor(cssVp.height)}px`;
+
+      document.getElementById('pdf-page-pill').textContent = `Pág ${pdfState.pageNum} / ${pdfState.doc.numPages}`;
+
+      await page.render({ canvasContext: ctx, viewport: renderVp }).promise;
+
+      // Dibuja resaltados de búsqueda si hay consulta activa
+      const hlLayer = document.getElementById('pdf-highlight-layer');
+      hlLayer.innerHTML = '';
+      if (pdfState.query) {
+        const pageMatches = pdfState.matches.filter(m => m.page === pdfState.pageNum);
+        pageMatches.forEach(m => {
+          const tx = pdfjsLib.Util.transform(cssVp.transform, m.item.transform);
+          const fontH = Math.hypot(tx[2], tx[3]) || 12;
+          const width = (m.item.width || 30) * fitScale;
+          const box = document.createElement('div');
+          const isCurrent = pdfState.matches[pdfState.matchIdx] === m;
+          box.style.position = 'absolute';
+          box.style.left = `${tx[4] - 2}px`;
+          box.style.top = `${tx[5] - fontH}px`;
+          box.style.width = `${Math.max(18, width + 4)}px`;
+          box.style.height = `${fontH + 4}px`;
+          box.style.borderRadius = '3px';
+          box.style.background = isCurrent ? 'rgba(245, 158, 11, 0.55)' : 'rgba(250, 204, 21, 0.35)';
+          box.style.border = isCurrent ? '2px solid #f59e0b' : '1px solid #eab308';
+          hlLayer.appendChild(box);
+        });
+      }
+    }
+
+    function searchInPDF() {
+      const q = document.getElementById('pdf-search-input').value.trim().toLowerCase();
+      pdfState.query = q;
+      pdfState.matches = [];
+      pdfState.matchIdx = -1;
+
+      const countEl = document.getElementById('pdf-search-count');
+      const prevBtn = document.getElementById('pdf-prev-match');
+      const nextBtn = document.getElementById('pdf-next-match');
+
+      if (!q) {
+        countEl.classList.add('hidden');
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        renderPDFPage();
+        return;
+      }
+
+      pdfState.textCache.forEach(pg => {
+        pg.items.forEach(it => {
+          if (it.str && it.str.toLowerCase().includes(q)) {
+            pdfState.matches.push({ page: pg.page, item: it });
+          }
+        });
+      });
+
+      countEl.classList.remove('hidden');
+      if (pdfState.matches.length > 0) {
+        prevBtn.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+        pdfState.matchIdx = 0;
+        goToMatch(0);
+      } else {
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        countEl.textContent = '0';
+        renderPDFPage();
+      }
+    }
+
+    async function goToMatch(idx) {
+      if (!pdfState.matches.length) return;
+      pdfState.matchIdx = (idx + pdfState.matches.length) % pdfState.matches.length;
+      const target = pdfState.matches[pdfState.matchIdx];
+      document.getElementById('pdf-search-count').textContent = `${pdfState.matchIdx + 1}/${pdfState.matches.length}`;
+      if (pdfState.pageNum !== target.page) {
+        pdfState.pageNum = target.page;
+        await fitAndRenderPDF();
+        showSwipeBadge();
+      } else {
+        await renderPDFPage();
+      }
+    }
+
+    function jumpMatch(delta) {
+      goToMatch(pdfState.matchIdx + delta);
+    }
+
+    async function changePDFPage(delta) {
+      if (!pdfState.doc) return;
+      const next = pdfState.pageNum + delta;
+      if (next >= 1 && next <= pdfState.doc.numPages) {
+        pdfState.pageNum = next;
+        await fitAndRenderPDF();
+        showSwipeBadge();
+      }
+    }
+
+    async function rotatePDF() {
+      pdfState.rotation = (pdfState.rotation + 90) % 360;
+      await fitAndRenderPDF();
+    }
+
+    function hidePDFModalDOM() {
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      setViewportZoomLock(false);
+    }
+
+    function closePDFViaBack() {
+      if (history.state && history.state.pdfViewer) {
+        history.back();
+      } else {
+        hidePDFModalDOM();
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      const modal = document.getElementById('pdf-modal');
+      if (!modal.classList.contains('hidden')) {
+        hidePDFModalDOM();
+      }
+    });
+
+    (function initPDFGestures() {
+      const vp = document.getElementById('pdf-viewport');
+      let startX = 0, startY = 0;
+      let startTx = 0, startTy = 0;
+      let isPinching = false;
+      let initialPinchDist = 0, initialScale = 1;
+      let lastTap = 0;
+      let moved = false;
+
+      const getDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      vp.addEventListener('touchstart', (e) => {
+        if (!pdfState.doc) return;
+        if (e.touches.length === 2) {
+          isPinching = true;
+          moved = true;
+          initialPinchDist = getDist(e.touches[0], e.touches[1]);
+          initialScale = pdfState.scale;
+        } else if (e.touches.length === 1 && !isPinching) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startTx = pdfState.tx;
+          startTy = pdfState.ty;
+          moved = false;
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchmove', (e) => {
+        if (!pdfState.doc) return;
+        e.preventDefault();
+
+        if (e.touches.length === 2 && initialPinchDist > 0) {
+          isPinching = true;
+          const dist = getDist(e.touches[0], e.touches[1]);
+          pdfState.scale = Math.min(5, Math.max(1, initialScale * (dist / initialPinchDist)));
+          applyZoomTransform();
+        } else if (e.touches.length === 1 && !isPinching) {
+          const dx = e.touches[0].clientX - startX;
+          const dy = e.touches[0].clientY - startY;
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+
+          if (pdfState.scale > 1.02) {
+            pdfState.tx = startTx + dx;
+            pdfState.ty = startTy + dy;
+            applyZoomTransform();
+          }
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchend', (e) => {
+        if (!pdfState.doc) return;
+
+        if (e.touches.length === 0) {
+          if (isPinching) {
+            isPinching = false;
+            initialPinchDist = 0;
+            return;
+          }
+
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+
+          // Doble toque para hacer zoom 2.5x o restaurar
+          if (!moved) {
+            const now = Date.now();
+            if (now - lastTap < 280) {
+              if (pdfState.scale > 1.2) {
+                resetPDFTransform();
+              } else {
+                pdfState.scale = 2.5;
+                pdfState.tx = 0;
+                pdfState.ty = 0;
+                applyZoomTransform();
+              }
+              lastTap = 0;
+              return;
+            }
+            lastTap = now;
+          }
+
+          // Si está en vista normal (100%), deslizar horizontalmente cambia de página
+          if (pdfState.scale <= 1.02 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            changePDFPage(dx < 0 ? 1 : -1);
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('pdf-modal').classList.contains('hidden')) {
+          fitAndRenderPDF();
+        }
+      });
+    })();
+
+    // --- SOPORTE PWA (INSTALACIÓN EN CELULAR) ---
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#090d16"/><rect x="8" y="8" width="84" height="84" rx="16" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="50" y="62" font-size="44" text-anchor="middle">⚡</text></svg>`;
+      const iconUrl = 'data:image/svg+xml,' + encodeURIComponent(iconSvg);
+      const manifest = {
+        name: 'Planos Técnicos & QR',
+        short_name: 'Planos QR',
+        start_url: location.href,
+        display: 'standalone',
+        background_color: '#090d16',
+        theme_color: '#090d16',
+        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' }]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+      document.head.appendChild(link);
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('install-pwa-btn').classList.remove('hidden');
+      });
+    })();
+
+    async function installPWA() {
+      if (!deferredPrompt) {
+        showToast('Usa el menú de tu navegador → "Agregar a pantalla de inicio"');
+        return;
+      }
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('install-pwa-btn').classList.add('hidden');
+    }
+
+    updateFilterDropdowns();
+    render();
+    syncDrive(true);
+  </script>
+</body>
+</html>
