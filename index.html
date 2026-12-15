@@ -79,7 +79,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos <span onclick="registerDevEasterEgg()" class="select-none">Técnicos</span></h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.7</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.8</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
@@ -357,7 +357,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.7';
+    const APP_VERSION = '1.3.8';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -852,6 +852,13 @@
     }
 
     // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
+    function getCleanAppUrl() {
+      const url = new URL(location.href);
+      url.search = '';
+      url.hash = '';
+      return url.toString();
+    }
+
     async function checkAppUpdate(manual = false) {
       if (!navigator.onLine) {
         if (manual) showToast('⚠️ Sin conexión a internet');
@@ -879,18 +886,17 @@
     async function applyAppUpdate() {
       showToast('🔄 Actualizando aplicación...');
       try {
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          for (const r of regs) await r.update();
-        }
         if ('caches' in window) {
           const keys = await caches.keys();
-          for (const k of keys) await caches.delete(k);
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.update()));
         }
       } catch (e) {}
-      const url = new URL(location.href);
-      url.searchParams.set('v', Date.now());
-      location.replace(url.toString());
+      // Recarga la URL limpia (sin ?v=...) para que el start_url instalado quede sincronizado
+      location.replace(getCleanAppUrl());
     }
 
     if (location.protocol.startsWith('http')) {
@@ -1931,14 +1937,17 @@
       });
     })();
 
-    // --- SOPORTE PWA (INSTALACIÓN EN CELULAR) ---
+    // --- SOPORTE PWA (INSTALACIÓN EN CELULAR Y SERVICE WORKER NETWORK-FIRST) ---
     (function setupPWA() {
+      const cleanStartUrl = getCleanAppUrl();
       const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#090d16"/><rect x="8" y="8" width="84" height="84" rx="16" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="50" y="62" font-size="44" text-anchor="middle">⚡</text></svg>`;
       const iconUrl = 'data:image/svg+xml,' + encodeURIComponent(iconSvg);
       const manifest = {
         name: 'Planos Técnicos & QR',
         short_name: 'Planos QR',
-        start_url: location.href,
+        id: cleanStartUrl,
+        start_url: cleanStartUrl,
+        scope: cleanStartUrl.replace(/[^/]*$/, ''),
         display: 'standalone',
         background_color: '#090d16',
         theme_color: '#090d16',
@@ -1948,6 +1957,64 @@
       link.rel = 'manifest';
       link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
       document.head.appendChild(link);
+
+      // Registrar Service Worker con estrategia Network-First para evitar versiones pegadas
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        const swCode = `
+          const CACHE_NAME = 'planos-qr-shell-v' + ${JSON.stringify(APP_VERSION)};
+
+          self.addEventListener('install', (event) => {
+            self.skipWaiting();
+          });
+
+          self.addEventListener('activate', (event) => {
+            event.waitUntil((async () => {
+              const keys = await caches.keys();
+              await Promise.all(
+                keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+              );
+              await self.clients.claim();
+            })());
+          });
+
+          self.addEventListener('fetch', (event) => {
+            const req = event.request;
+            if (req.method !== 'GET') return;
+
+            const url = new URL(req.url);
+            // No interceptar llamadas a Google Apps Script / Drive
+            if (url.hostname.includes('script.google.com') || url.hostname.includes('googleusercontent.com')) {
+              return;
+            }
+
+            const isNavOrHtml = req.mode === 'navigate' ||
+              url.pathname.endsWith('/') ||
+              url.pathname.endsWith('index.html');
+
+            if (isNavOrHtml) {
+              event.respondWith((async () => {
+                const cache = await caches.open(CACHE_NAME);
+                const cleanReq = new Request(url.origin + url.pathname);
+                try {
+                  const netRes = await fetch(new Request(url.origin + url.pathname, { cache: 'no-store' }));
+                  if (netRes && netRes.ok) {
+                    await cache.put(cleanReq, netRes.clone());
+                    return netRes;
+                  }
+                } catch (e) {}
+                const cached = await cache.match(cleanReq) || await cache.match(req);
+                return cached || Response.error();
+              })());
+            }
+          });
+        `;
+
+        try {
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          const swUrl = URL.createObjectURL(swBlob);
+          navigator.serviceWorker.register(swUrl).catch(() => {});
+        } catch (e) {}
+      }
 
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
