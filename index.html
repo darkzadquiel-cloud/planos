@@ -79,7 +79,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos <span onclick="registerDevEasterEgg()" class="select-none">Técnicos</span></h1>
-            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.5</span>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.7</span>
           </div>
           <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
@@ -89,8 +89,11 @@
         <button id="install-pwa-btn" onclick="installPWA()" class="hidden px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1">
           📲 <span class="hidden sm:inline">Instalar</span>
         </button>
+        <button onclick="downloadAllCatalog()" id="download-catalog-btn" title="Descargar todo el catálogo o completar faltantes en el dispositivo" class="px-2.5 sm:px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold transition flex items-center gap-1.5">
+          ⬇️ <span>Catálogo</span>
+        </button>
         <button onclick="openBatchPrintModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-amber-500/20">
-          🖨️ <span>Hoja QR</span>
+          🖨️ <span class="hidden sm:inline">Hoja QR</span><span class="sm:hidden">QR</span>
         </button>
       </div>
     </div>
@@ -124,7 +127,10 @@
 
       <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/70">
         <span id="counter-label">0 archivos</span>
-        <button onclick="toggleAllFolders()" id="toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-semibold">📂 Expandir todas</button>
+        <div class="flex items-center gap-3">
+          <button onclick="chooseLocalRootFolder(true)" id="local-folder-btn" class="text-sky-400 hover:text-sky-300 font-semibold truncate max-w-[160px] sm:max-w-[240px]">📁 Carpeta local</button>
+          <button onclick="toggleAllFolders()" id="toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-semibold shrink-0">📂 Expandir todas</button>
+        </div>
       </div>
     </section>
 
@@ -132,6 +138,52 @@
     <section id="plans-container" class="space-y-2.5 pb-10 w-full"></section>
 
   </main>
+
+  <!-- Modal Progreso Descarga Masiva de Catálogo -->
+  <div id="catalog-dl-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📥</span>
+          <h3 class="font-extrabold text-white text-sm">Descarga de Catálogo Local</h3>
+        </div>
+        <span id="cat-dl-pct" class="mono text-xs font-bold text-sky-400">0%</span>
+      </div>
+
+      <div class="space-y-1.5">
+        <p id="cat-dl-status" class="text-xs font-semibold text-slate-200">Escaneando archivos en dispositivo...</p>
+        <p id="cat-dl-current" class="mono text-[11px] text-slate-400 truncate">—</p>
+      </div>
+
+      <div class="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+        <div id="cat-dl-bar" class="h-full bg-sky-500 transition-all duration-200" style="width: 0%"></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 text-center bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+        <div>
+          <div id="cat-stat-existing" class="mono text-sm font-extrabold text-emerald-400">0</div>
+          <div class="text-[10px] text-slate-400">Ya en equipo</div>
+        </div>
+        <div>
+          <div id="cat-stat-downloaded" class="mono text-sm font-extrabold text-sky-400">0</div>
+          <div class="text-[10px] text-slate-400">Descargados</div>
+        </div>
+        <div>
+          <div id="cat-stat-errors" class="mono text-sm font-extrabold text-rose-400">0</div>
+          <div class="text-[10px] text-slate-400">Errores</div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cat-dl-cancel-btn" onclick="cancelCatalogDownload()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-xs font-bold transition">
+          Detener
+        </button>
+        <button id="cat-dl-close-btn" onclick="closeModal('catalog-dl-modal')" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">
+          Listo
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal Visor PDF Pantalla Completa Nativa -->
   <div id="pdf-modal" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;touch-action:none;" class="bg-[#070a10] hidden flex-col overflow-hidden select-none">
@@ -155,8 +207,9 @@
         <button id="pdf-next-match" onclick="jumpMatch(1)" class="hidden px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">▼</button>
       </div>
 
-      <!-- Rotar y abrir en Drive -->
+      <!-- Descargar en dispositivo, rotar y abrir en Drive -->
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="pdf-modal-save-btn" onclick="saveCurrentOpenPDF()" title="Guardar en carpeta del dispositivo" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold">💾</button>
         <button onclick="rotatePDF()" title="Rotar 90°" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">🔄</button>
         <a id="pdf-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">↗</a>
       </div>
@@ -304,7 +357,7 @@
   </div>
 
   <script>
-    const APP_VERSION = '1.3.5';
+    const APP_VERSION = '1.3.7';
     if (document.getElementById('app-ver-badge')) {
       document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
     }
@@ -315,6 +368,7 @@
 
     const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkWIfDrqlC1jmWubarSD5HP1Xuc9pwV5xiEjIc4MZla3CzyzhD-oKOTQofWiKkVxKeJg/exec';
     const STORAGE_KEY = 'planos_qr_state_v5';
+    const LOCAL_PATHS_KEY = 'planos_qr_local_paths_v1';
 
     let state = {
       items: [],
@@ -327,10 +381,24 @@
       if (saved.lastSync) state.lastSync = saved.lastSync;
     } catch (e) {}
 
+    let localSavedPaths = new Set();
+    try {
+      const lp = JSON.parse(localStorage.getItem(LOCAL_PATHS_KEY) || '[]');
+      if (Array.isArray(lp)) localSavedPaths = new Set(lp);
+    } catch (e) {}
+
+    function persistLocalPaths() {
+      try {
+        localStorage.setItem(LOCAL_PATHS_KEY, JSON.stringify([...localSavedPaths]));
+      } catch (e) {}
+    }
+
     let typeFilter = 'all';
     let openFolders = new Set();
     let allExpanded = false;
     let currentQRItem = null;
+    let currentOpenPDFItem = null;
+    let currentOpenPDFBytes = null;
     let deferredPrompt = null;
 
     function saveState() {
@@ -351,6 +419,415 @@
       const m = document.getElementById(id);
       m.classList.add('hidden');
       m.classList.remove('flex');
+    }
+
+    // --- ALMACENAMIENTO LOCAL POR RUTA DE CARPETAS (FILE SYSTEM ACCESS API + IDB) ---
+    let rootDirHandleCache = null;
+
+    function openLocalHandleDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB no disponible'));
+        const req = indexedDB.open('PlanosLocalFS_v1', 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains('handles')) {
+            req.result.createObjectStore('handles');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveRootDirHandle(handle) {
+      rootDirHandleCache = handle;
+      const db = await openLocalHandleDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('handles', 'readwrite');
+        tx.objectStore('handles').put(handle, 'rootDir');
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getStoredRootDirHandle() {
+      if (rootDirHandleCache) return rootDirHandleCache;
+      const db = await openLocalHandleDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('handles', 'readonly');
+        const req = tx.objectStore('handles').get('rootDir');
+        req.onsuccess = () => {
+          rootDirHandleCache = req.result || null;
+          resolve(rootDirHandleCache);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function sanitizeSegment(seg) {
+      return String(seg || '')
+        .replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
+        .trim();
+    }
+
+    function getItemFolderParts(item) {
+      return (item.section || 'General')
+        .split(' / ')
+        .map(s => sanitizeSegment(s))
+        .filter(Boolean);
+    }
+
+    function getItemFileName(item) {
+      let base = sanitizeSegment((item.name || 'plano').replace(/\.pdf$/i, ''));
+      if (!base) base = 'plano';
+      return `${base}.pdf`;
+    }
+
+    function getItemLogicalPath(item) {
+      const parts = getItemFolderParts(item);
+      const file = getItemFileName(item);
+      return parts.length ? `${parts.join('/')} / ${file}` : file;
+    }
+
+    async function ensureDirPermission(handle, mode = 'read', askIfNeeded = false) {
+      if (!handle || typeof handle.queryPermission !== 'function') return false;
+      let perm = await handle.queryPermission({ mode });
+      if (perm === 'granted') return true;
+      if (askIfNeeded && typeof handle.requestPermission === 'function') {
+        perm = await handle.requestPermission({ mode });
+        return perm === 'granted';
+      }
+      return false;
+    }
+
+    async function chooseLocalRootFolder(showFeedback = true) {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        if (showFeedback) {
+          showToast('⚠️ Este navegador no soporta guardar en carpetas locales (usa Chrome/Edge)');
+        }
+        return null;
+      }
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        await saveRootDirHandle(handle);
+        updateLocalFolderLabel();
+        if (showFeedback) showToast(`📁 Carpeta vinculada: ${handle.name}`);
+        return handle;
+      } catch (err) {
+        if (err && err.name !== 'AbortError' && showFeedback) {
+          showToast('⚠️ No se pudo vincular la carpeta');
+        }
+        return null;
+      }
+    }
+
+    async function updateLocalFolderLabel() {
+      const btn = document.getElementById('local-folder-btn');
+      if (!btn) return;
+      if (typeof window.showDirectoryPicker !== 'function') {
+        btn.textContent = '📁 Sin soporte FS';
+        return;
+      }
+      try {
+        const h = await getStoredRootDirHandle();
+        btn.textContent = h ? `📁 ${h.name}` : '📁 Carpeta local';
+      } catch (e) {
+        btn.textContent = '📁 Carpeta local';
+      }
+    }
+
+    async function getSubdirectoryHandle(rootHandle, folderParts, create = false) {
+      let curr = rootHandle;
+      for (const part of folderParts) {
+        curr = await curr.getDirectoryHandle(part, { create });
+      }
+      return curr;
+    }
+
+    async function checkLocalPDFExists(rootHandle, item) {
+      try {
+        const parts = getItemFolderParts(item);
+        const fileName = getItemFileName(item);
+        const dir = await getSubdirectoryHandle(rootHandle, parts, false);
+        const fileHandle = await dir.getFileHandle(fileName, { create: false });
+        const file = await fileHandle.getFile();
+        return file.size > 0;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function readLocalPDFBytes(item) {
+      if (typeof window.showDirectoryPicker !== 'function') return null;
+      const root = await getStoredRootDirHandle();
+      if (!root) return null;
+      const hasRead = await ensureDirPermission(root, 'read', false);
+      if (!hasRead) return null;
+
+      try {
+        const parts = getItemFolderParts(item);
+        const fileName = getItemFileName(item);
+        const dir = await getSubdirectoryHandle(root, parts, false);
+        const fileHandle = await dir.getFileHandle(fileName, { create: false });
+        const file = await fileHandle.getFile();
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        const logicalPath = getItemLogicalPath(item);
+        if (!localSavedPaths.has(logicalPath)) {
+          localSavedPaths.add(logicalPath);
+          persistLocalPaths();
+        }
+        return bytes;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function writeLocalPDFBytes(item, bytes, rootOverride = null, skipRender = false) {
+      if (typeof window.showDirectoryPicker !== 'function') {
+        throw new Error('Tu navegador no admite guardar directamente en carpetas del dispositivo.');
+      }
+      let root = rootOverride || await getStoredRootDirHandle();
+      if (!root) {
+        root = await chooseLocalRootFolder(false);
+        if (!root) throw new Error('Debes seleccionar una carpeta base en tu dispositivo.');
+      }
+      const hasWrite = await ensureDirPermission(root, 'readwrite', true);
+      if (!hasWrite) {
+        throw new Error('Permiso de escritura denegado en la carpeta local.');
+      }
+
+      const parts = getItemFolderParts(item);
+      const fileName = getItemFileName(item);
+      const dir = await getSubdirectoryHandle(root, parts, true);
+      const fileHandle = await dir.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(bytes);
+      await writable.close();
+
+      const logicalPath = getItemLogicalPath(item);
+      localSavedPaths.add(logicalPath);
+      if (!skipRender) {
+        persistLocalPaths();
+        updateLocalFolderLabel();
+        render();
+      }
+      return logicalPath;
+    }
+
+    async function fetchRemotePDFBytes(item) {
+      const res = await fetchAppsScript({ fileId: item.id }, 45000);
+      if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo');
+      const binary = atob(res.data);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    async function downloadPDFToDevice(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+
+      if (typeof window.showDirectoryPicker !== 'function') {
+        showToast('⚠️ Tu navegador no permite guardar directo en carpetas del dispositivo');
+        return;
+      }
+
+      try {
+        let root = await getStoredRootDirHandle();
+        if (!root) {
+          root = await chooseLocalRootFolder(false);
+          if (!root) {
+            showToast('Cancelado: no se seleccionó carpeta');
+            return;
+          }
+        }
+        showToast('⬇️ Guardando en dispositivo...');
+        const bytes = (currentOpenPDFItem && currentOpenPDFItem.id === item.id && currentOpenPDFBytes)
+          ? currentOpenPDFBytes
+          : await fetchRemotePDFBytes(item);
+
+        const savedPath = await writeLocalPDFBytes(item, bytes, root, false);
+        showToast(`✅ Guardado en: ${savedPath}`);
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          showToast('Cancelado');
+        } else {
+          showToast('❌ ' + (err.message || 'Error al guardar PDF'));
+        }
+      }
+    }
+
+    async function saveCurrentOpenPDF() {
+      if (!currentOpenPDFItem) return;
+      await downloadPDFToDevice(currentOpenPDFItem.id);
+    }
+
+    // --- DESCARGA MASIVA Y ESCANEO DE FALTANTES ---
+    let catalogDownloadAborted = false;
+    let isCatalogDownloading = false;
+
+    function cancelCatalogDownload() {
+      catalogDownloadAborted = true;
+      document.getElementById('cat-dl-status').textContent = 'Deteniendo después del archivo actual...';
+    }
+
+    async function downloadAllCatalog() {
+      if (isCatalogDownloading) return;
+
+      if (typeof window.showDirectoryPicker !== 'function') {
+        showToast('⚠️ Este navegador no soporta carpetas locales (usa Chrome/Edge)');
+        return;
+      }
+
+      const pdfItems = state.items.filter(it => detectType(it) !== 'excel');
+      if (!pdfItems.length) {
+        showToast('No hay planos PDF en el catálogo para descargar');
+        return;
+      }
+
+      let root = await getStoredRootDirHandle();
+      if (!root) {
+        root = await chooseLocalRootFolder(false);
+        if (!root) {
+          showToast('Cancelado: selecciona una carpeta base primero');
+          return;
+        }
+      }
+
+      const hasWrite = await ensureDirPermission(root, 'readwrite', true);
+      if (!hasWrite) {
+        showToast('⚠️ Permiso denegado en la carpeta seleccionada');
+        return;
+      }
+
+      isCatalogDownloading = true;
+      catalogDownloadAborted = false;
+
+      const modal = document.getElementById('catalog-dl-modal');
+      const statusEl = document.getElementById('cat-dl-status');
+      const currentEl = document.getElementById('cat-dl-current');
+      const pctEl = document.getElementById('cat-dl-pct');
+      const barEl = document.getElementById('cat-dl-bar');
+      const exEl = document.getElementById('cat-stat-existing');
+      const dlEl = document.getElementById('cat-stat-downloaded');
+      const errEl = document.getElementById('cat-stat-errors');
+      const cancelBtn = document.getElementById('cat-dl-cancel-btn');
+      const closeBtn = document.getElementById('cat-dl-close-btn');
+
+      statusEl.textContent = `Escaneando ${pdfItems.length} planos en el dispositivo...`;
+      currentEl.textContent = `Carpeta base: ${root.name}`;
+      pctEl.textContent = '0%';
+      barEl.style.width = '0%';
+      exEl.textContent = '0';
+      dlEl.textContent = '0';
+      errEl.textContent = '0';
+      cancelBtn.classList.remove('hidden');
+      closeBtn.classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const missing = [];
+      let existingCount = 0;
+      const verifiedPaths = new Set();
+
+      for (let i = 0; i < pdfItems.length; i++) {
+        if (catalogDownloadAborted) break;
+        const it = pdfItems[i];
+        const lPath = getItemLogicalPath(it);
+        currentEl.textContent = `Verificando: ${lPath}`;
+        const exists = await checkLocalPDFExists(root, it);
+        if (exists) {
+          existingCount++;
+          verifiedPaths.add(lPath);
+          exEl.textContent = String(existingCount);
+        } else {
+          missing.push(it);
+        }
+      }
+
+      localSavedPaths = verifiedPaths;
+      persistLocalPaths();
+      render();
+
+      if (catalogDownloadAborted) {
+        statusEl.textContent = 'Escaneo detenido por el usuario.';
+        cancelBtn.classList.add('hidden');
+        closeBtn.classList.remove('hidden');
+        isCatalogDownloading = false;
+        return;
+      }
+
+      if (!missing.length) {
+        pctEl.textContent = '100%';
+        barEl.style.width = '100%';
+        statusEl.textContent = `✅ Catálogo completo (${existingCount} planos listos en local)`;
+        currentEl.textContent = 'No faltaba ningún archivo por descargar.';
+        cancelBtn.classList.add('hidden');
+        closeBtn.classList.remove('hidden');
+        isCatalogDownloading = false;
+        return;
+      }
+
+      if (!navigator.onLine) {
+        statusEl.textContent = `⚠️ Sin conexión. Faltan ${missing.length} plano${missing.length === 1 ? '' : 's'}.`;
+        currentEl.textContent = 'Conéctate a internet para descargar los faltantes.';
+        cancelBtn.classList.add('hidden');
+        closeBtn.classList.remove('hidden');
+        isCatalogDownloading = false;
+        return;
+      }
+
+      let downloadedCount = 0;
+      let errorCount = 0;
+
+      for (let i = 0; i < missing.length; i++) {
+        if (catalogDownloadAborted) break;
+        const it = missing[i];
+        const lPath = getItemLogicalPath(it);
+        const pct = Math.round((i / missing.length) * 100);
+
+        pctEl.textContent = `${pct}%`;
+        barEl.style.width = `${pct}%`;
+        statusEl.textContent = `Descargando faltante ${i + 1} de ${missing.length}...`;
+        currentEl.textContent = lPath;
+
+        try {
+          const bytes = await fetchRemotePDFBytes(it);
+          await writeLocalPDFBytes(it, bytes, root, true);
+          downloadedCount++;
+          dlEl.textContent = String(downloadedCount);
+        } catch (err) {
+          errorCount++;
+          errEl.textContent = String(errorCount);
+        }
+
+        if ((i + 1) % 3 === 0 || i === missing.length - 1) {
+          persistLocalPaths();
+          render();
+        }
+      }
+
+      persistLocalPaths();
+      updateLocalFolderLabel();
+      render();
+
+      const finalPct = catalogDownloadAborted
+        ? Math.round(((downloadedCount + errorCount) / missing.length) * 100)
+        : 100;
+      pctEl.textContent = `${finalPct}%`;
+      barEl.style.width = `${finalPct}%`;
+
+      if (catalogDownloadAborted) {
+        statusEl.textContent = `⏹️ Descarga detenida (${downloadedCount} nuevos guardados)`;
+      } else if (errorCount > 0) {
+        statusEl.textContent = `⚠️ Finalizado con ${errorCount} error${errorCount === 1 ? '' : 'es'}. Vuelve a presionar Catálogo para reintentar.`;
+      } else {
+        statusEl.textContent = `✅ Descarga completa: ${existingCount + downloadedCount} planos en el dispositivo`;
+      }
+      currentEl.textContent = `Carpeta: ${root.name}`;
+      cancelBtn.classList.add('hidden');
+      closeBtn.classList.remove('hidden');
+      isCatalogDownloading = false;
     }
 
     // --- EASTER EGG OCULTO (10 TOQUES EN "TÉCNICOS") ---
@@ -551,21 +1028,28 @@
         const filesHtml = files.map(it => {
           const t = detectType(it);
           const isExcel = t === 'excel';
+          const isSavedLocal = !isExcel && localSavedPaths.has(getItemLogicalPath(it));
           const badge = isExcel
             ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">📊 EXCEL</span>'
             : (t === 'electrico'
               ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
               : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>');
 
+          const localBadge = isSavedLocal
+            ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">💾 Local</span>'
+            : '';
+
           const cleanName = it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
           const openAction = isExcel
             ? `<button onclick="openExcel('${it.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">📊 Ver Tabla</button>`
-            : `<button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">👁️ Ver Plano</button>`;
+            : `<button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">👁️ Ver Plano</button>
+               <button onclick="downloadPDFToDevice('${it.id}')" title="Descargar en carpeta del dispositivo" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold transition">💾</button>`;
 
           return `
             <div class="bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-1.5">
               <div class="flex items-start sm:items-center gap-2 min-w-0">
                 ${badge}
+                ${localBadge}
                 <div class="min-w-0">
                   <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">${isExcel ? '📗' : '📄'} ${cleanName}</div>
                   <div class="text-[10px] text-slate-500">Actualizado: ${it.updated || '—'}</div>
@@ -1029,6 +1513,9 @@
       const item = state.items.find(x => x.id === id);
       if (!item) return;
 
+      currentOpenPDFItem = item;
+      currentOpenPDFBytes = null;
+
       const modal = document.getElementById('pdf-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -1047,7 +1534,7 @@
       loadingBox.className = 'text-center space-y-2 p-6';
       loadingBox.innerHTML = `
         <div class="text-3xl animate-spin">⚙️</div>
-        <p id="pdf-loading-txt" class="text-xs text-slate-400">Descargando plano...</p>`;
+        <p id="pdf-loading-txt" class="text-xs text-slate-400">Buscando en dispositivo...</p>`;
       loadingBox.classList.remove('hidden');
 
       document.getElementById('pdf-canvas-wrap').classList.add('hidden');
@@ -1072,13 +1559,16 @@
       };
 
       try {
-        const res = await fetchAppsScript({ fileId: item.id }, 45000);
-        if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo');
+        let bytes = await readLocalPDFBytes(item);
+        if (bytes) {
+          document.getElementById('pdf-subtitle').textContent = `${item.section} • 💾 Local`;
+        } else {
+          const ltxt = document.getElementById('pdf-loading-txt');
+          if (ltxt) ltxt.textContent = 'Descargando plano...';
+          bytes = await fetchRemotePDFBytes(item);
+        }
 
-        const binary = atob(res.data);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
+        currentOpenPDFBytes = bytes;
         const loadingTask = pdfjsLib.getDocument({ data: bytes });
         pdfState.doc = await loadingTask.promise;
 
@@ -1312,6 +1802,8 @@
       modal.classList.remove('flex');
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
+      currentOpenPDFItem = null;
+      currentOpenPDFBytes = null;
       window.scrollTo({ left: 0, top: window.scrollY, behavior: 'instant' });
     }
 
@@ -1475,6 +1967,7 @@
       document.getElementById('install-pwa-btn').classList.add('hidden');
     }
 
+    updateLocalFolderLabel();
     updateFilterDropdowns();
     render();
     syncDrive(true);
