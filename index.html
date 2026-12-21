@@ -265,6 +265,15 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
           </svg>
         </button>
+
+        <label class="w-full px-3 py-2 rounded-md bg-surface-850 hover:bg-surface-800 border border-[#2e3644] text-xs font-medium text-emerald-300 flex items-center justify-between cursor-pointer transition">
+          <span>Cargar Excel TAG local (.xlsx)</span>
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleLocalTagExcelUpload(event)" />
+        </label>
+        <div id="tagDbStatusText" class="text-[10px] font-mono text-slate-400 px-1">Base TAG: 0 registros</div>
       </div>
 
       <div class="space-y-1.5 pt-2 border-t border-[#2e3644]/70">
@@ -607,6 +616,7 @@
     ];
     const DRIVE_API_URL = _b.join("");
     const CACHE_LIST_KEY = "bobst_drive_planos_v1";
+    const CACHE_TAGS_KEY = "bobst_folder_tags_v1";
     const LAST_SHEET_KEY = "bobst_last_sheet_v1";
     const IDB_NAME = "bobst_planos_cache_db";
     const IDB_STORE = "images";
@@ -643,6 +653,8 @@
     };
 
     let drivePlanos = [];
+    let folderTagDB = {};
+    let currentSheetFolder = "";
     let currentHotspots = [];
     let currentSheetName = "plano";
     let highlightMode = false;
@@ -976,7 +988,7 @@
         top: pendingTagCoords.top,
         width: 4.5,
         height: 2.5,
-        items: SAP_CATALOG[cleanTag] || []
+        items: resolveTagItems(cleanTag, currentSheetFolder)
       });
       renderHotspots();
       closeAddTagModal();
@@ -1084,6 +1096,88 @@
     // =========================================================================
     // 7. INTEGRACIÓN GOOGLE DRIVE E IA (GEMINI VISION)
     // =========================================================================
+    function updateTagDbStatus() {
+      const el = document.getElementById("tagDbStatusText");
+      if (!el) return;
+      const folders = Object.keys(folderTagDB);
+      const total = folders.reduce((acc, k) => acc + Object.keys(folderTagDB[k] || {}).length, 0);
+      el.textContent = `Base TAG: ${total} registro(s) · ${folders.length} carpeta(s)`;
+    }
+
+    function resolveTagItems(rawTag, folder) {
+      const cleanTag = String(rawTag || "").trim().toUpperCase();
+      if (!cleanTag) return [];
+      const fKey = String(folder || currentSheetFolder || "").trim();
+      // 1) Buscar primero en el archivo TAG de la misma carpeta
+      if (fKey && folderTagDB[fKey] && folderTagDB[fKey][cleanTag]) {
+        return folderTagDB[fKey][cleanTag];
+      }
+      // 2) Buscar en carpeta global (si se cargó localmente sin subcarpeta específica)
+      if (folderTagDB["__GLOBAL__"] && folderTagDB["__GLOBAL__"][cleanTag]) {
+        return folderTagDB["__GLOBAL__"][cleanTag];
+      }
+      // 3) Respaldo en catálogo fijo
+      return SAP_CATALOG[cleanTag] || [];
+    }
+
+    async function handleLocalTagExcelUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !window.XLSX) {
+        showToast("No se pudo leer el archivo Excel.");
+        return;
+      }
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+
+        const targetFolder = currentSheetFolder || "__GLOBAL__";
+        if (!folderTagDB[targetFolder]) folderTagDB[targetFolder] = {};
+
+        let loadedCount = 0;
+        rows.forEach((row) => {
+          const norm = {};
+          Object.keys(row).forEach((k) => {
+            norm[String(k).trim().toUpperCase()] = row[k];
+          });
+          const tagVal = String(norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || "").trim().toUpperCase();
+          if (!tagVal) return;
+
+          const samVal = String(norm["SAM"] || norm["N° PARTE"] || norm["PARTE"] || norm["NUMERO DE PARTE"] || "—").trim();
+          const item = {
+            sam: samVal || "—",
+            ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
+            sap: String(norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
+            stock: Number(norm["STOCK"] || 0) || 0,
+            desc: String(norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde ${file.name}`).trim(),
+            folio: String(norm["FOLIO"] || norm["PAGINA"] || "—").trim()
+          };
+
+          if (!folderTagDB[targetFolder][tagVal]) folderTagDB[targetFolder][tagVal] = [];
+          folderTagDB[targetFolder][tagVal].push(item);
+          loadedCount++;
+        });
+
+        localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
+        updateTagDbStatus();
+
+        // Refrescar hotspots del plano actual si hay uno abierto
+        if (currentHotspots.length > 0) {
+          currentHotspots = currentHotspots.map((h) => ({
+            ...h,
+            items: (h.items && h.items.length > 0) ? h.items : resolveTagItems(h.tag, currentSheetFolder)
+          }));
+          renderHotspots();
+        }
+        showToast(`TAG Excel cargado: ${loadedCount} fila(s) en ${targetFolder === "__GLOBAL__" ? "Global" : targetFolder}.`);
+      } catch (err) {
+        console.error(err);
+        showToast("Error al leer Excel TAG: " + (err.message || "formato inválido"));
+      }
+      event.target.value = "";
+    }
+
     function renderDriveTree() {
       const container = document.getElementById("driveTreeContainer");
       const countLbl = document.getElementById("driveCountLabel");
@@ -1151,6 +1245,11 @@
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || "Respuesta inválida");
         drivePlanos = Array.isArray(data.planos) ? data.planos : [];
+        if (data.tags && typeof data.tags === "object") {
+          folderTagDB = { ...folderTagDB, ...data.tags };
+          localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
+          updateTagDbStatus();
+        }
         localStorage.setItem(CACHE_LIST_KEY, JSON.stringify(drivePlanos));
         renderDriveTree();
         setConnectionStatus("Drive", "bg-emerald-400");
@@ -1185,6 +1284,7 @@
       const imgEl = document.getElementById("activeSheetImg");
       const emptyEl = document.getElementById("emptySheetState");
       currentSheetName = plano.nombre || "plano";
+      currentSheetFolder = plano.subcarpeta || "";
 
       document.getElementById("activeSheetTitle").textContent = plano.nombre;
       document.getElementById("activeSheetMeta").textContent = plano.subcarpeta || "Drive";
@@ -1193,7 +1293,7 @@
       if (Array.isArray(plano.hotspots) && plano.hotspots.length > 0) {
         currentHotspots = plano.hotspots.map(h => ({
           ...h,
-          items: (h.items && h.items.length > 0) ? h.items : (SAP_CATALOG[String(h.tag || "").toUpperCase()] || [])
+          items: (h.items && h.items.length > 0) ? h.items : resolveTagItems(h.tag, currentSheetFolder)
         }));
       } else {
         currentHotspots = [];
@@ -1315,7 +1415,7 @@
               top: Number(Math.max(0, Math.min(98, ymin / 10)).toFixed(1)),
               width: Number(Math.max(0.8, Math.min(18, (xmax - xmin) / 10)).toFixed(1)),
               height: Number(Math.max(0.8, Math.min(12, (ymax - ymin) / 10)).toFixed(1)),
-              items: SAP_CATALOG[cleanTag] || []
+              items: resolveTagItems(cleanTag, currentSheetFolder)
             };
           });
 
@@ -1721,6 +1821,12 @@
     window.addEventListener("load", () => {
       updateCacheCount();
       setupPinchZoom();
+
+      try {
+        const rawTags = localStorage.getItem(CACHE_TAGS_KEY);
+        if (rawTags) folderTagDB = JSON.parse(rawTags) || {};
+      } catch {}
+      updateTagDbStatus();
 
       try {
         const rawLast = localStorage.getItem(LAST_SHEET_KEY);
