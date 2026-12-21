@@ -1,4 +1,4 @@
-const CACHE_NAME = 'planos-sw-v7';
+const CACHE_NAME = 'planos-sw-v8';
 
 // Recursos base que se precargan al instalar el Service Worker
 const PRECACHE_URLS = [

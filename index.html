@@ -11,6 +11,8 @@
   <link id="pwaManifest" rel="manifest" href="" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -267,6 +269,13 @@
 
       <div class="space-y-1.5 pt-2 border-t border-[#2e3644]/70">
         <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 px-1">Lectura de TAGs y JSON</div>
+        <button onclick="openPdfExtractor()" class="w-full px-3 py-2 rounded-md bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-xs font-semibold text-sky-200 flex items-center justify-between transition">
+          <span>Extractor de PDF (Planos y Excel)</span>
+          <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+        </button>
+
         <button id="aiScanBtn" onclick="detectTagsWithGemini()" class="w-full px-3 py-2 rounded-md bg-surface-850 hover:bg-surface-800 border border-[#2e3644] text-xs font-medium text-slate-200 flex items-center justify-between transition disabled:opacity-50">
           <span id="aiScanLabel">Detectar TAGs con IA</span>
           <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -480,6 +489,103 @@
       <div class="px-4 py-2.5 bg-surface-950 border-t border-[#2e3644] flex justify-end gap-2">
         <button onclick="closeAddTagModal()" class="px-3 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 text-xs font-medium text-slate-200 transition">Cancelar</button>
         <button onclick="confirmAddManualTag()" class="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white transition">Agregar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Extractor de PDF (Planos PNG HD + Listado Excel) -->
+  <div id="pdfExtractorModal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm" onclick="if (event.target.id === 'pdfExtractorModal') closePdfExtractor()">
+    <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-5xl max-h-[94vh] shadow-2xl overflow-hidden flex flex-col">
+      <!-- Cabecera -->
+      <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-bold text-white truncate">Extractor de PDF — Planos PNG HD &amp; Listado Excel</h3>
+          <p class="text-[11px] text-slate-400 font-mono truncate">Sube un PDF técnico para exportar láminas en PNG de alta calidad y tablas de N° de parte a .xlsx</p>
+        </div>
+        <button onclick="closePdfExtractor()" aria-label="Cerrar" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 text-slate-300 hover:text-white flex items-center justify-center text-lg leading-none transition shrink-0">&times;</button>
+      </div>
+
+      <!-- Barra de carga y opciones -->
+      <div class="px-4 py-3 bg-surface-950 border-b border-[#2e3644] flex flex-wrap items-center gap-3 shrink-0">
+        <label class="px-3 py-2 rounded-md bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer transition inline-flex items-center gap-2">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span>Cargar PDF</span>
+          <input id="pdfFileInput" type="file" accept="application/pdf" class="hidden" onchange="handlePdfFileSelected(event)" />
+        </label>
+
+        <span id="pdfFileInfo" class="text-[11px] font-mono text-slate-400 truncate max-w-[260px]">Ningún PDF cargado</span>
+
+        <div class="flex items-center gap-2 ml-auto flex-wrap">
+          <label class="text-[11px] text-slate-400 font-mono">Calidad PNG:</label>
+          <select id="pdfScaleSelect" class="px-2 py-1.5 rounded bg-surface-900 border border-[#2e3644] text-xs font-mono text-slate-100 focus:outline-none focus:border-sky-400">
+            <option value="2">2× (Rápido)</option>
+            <option value="3" selected>3× (Alta calidad)</option>
+            <option value="4">4× (Ultra HD)</option>
+          </select>
+
+          <button id="btnExportSelectedPng" onclick="exportSelectedPagesToPng()" disabled class="px-3 py-1.5 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] text-xs font-medium text-slate-100 transition disabled:opacity-40">
+            Descargar PNGs marcados
+          </button>
+
+          <button id="btnExtractTable" onclick="extractTablesFromSelectedPages()" disabled class="px-3 py-1.5 rounded-md bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-xs font-semibold text-emerald-300 transition disabled:opacity-40">
+            Extraer tabla a Excel
+          </button>
+        </div>
+      </div>
+
+      <!-- Pestañas internas -->
+      <div class="grid grid-cols-2 border-b border-[#2e3644] bg-[#12161c] shrink-0">
+        <button id="pdfTabPages" onclick="switchPdfTab('pages')" class="py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition">
+          1. Páginas del PDF (Planos PNG)
+        </button>
+        <button id="pdfTabExcel" onclick="switchPdfTab('excel')" class="py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
+          2. Columnas y Exportación Excel (.xlsx)
+        </button>
+      </div>
+
+      <!-- Contenido -->
+      <div class="flex-1 overflow-y-auto p-4 bg-surface-950">
+        <!-- Panel Páginas -->
+        <div id="pdfPanelPages" class="space-y-3">
+          <div id="pdfPagesToolbar" class="hidden flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
+            <span id="pdfSelectedCount">0 páginas marcadas</span>
+            <div class="flex gap-2">
+              <button onclick="toggleAllPdfPages(true)" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 text-slate-200">Marcar todas</button>
+              <button onclick="toggleAllPdfPages(false)" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 text-slate-200">Desmarcar</button>
+            </div>
+          </div>
+          <div id="pdfPagesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            <div class="col-span-full py-12 text-center text-xs text-slate-500 border border-dashed border-[#2e3644] rounded-lg">
+              Carga un archivo PDF para ver las miniaturas de sus páginas y elegir cuáles exportar.
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Excel -->
+        <div id="pdfPanelExcel" class="hidden space-y-3">
+          <div id="pdfColumnsBox" class="p-3 rounded-lg bg-[#12161c] border border-[#2e3644] space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-white">Selecciona solo las columnas que necesitas:</span>
+              <button id="btnDownloadXlsx" onclick="downloadExtractedExcel()" disabled class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition disabled:opacity-40">
+                Descargar Excel (.xlsx)
+              </button>
+            </div>
+            <div id="pdfColumnCheckboxes" class="flex flex-wrap gap-2 text-xs text-slate-300">
+              <span class="text-[11px] text-slate-500">Marca las páginas con listado en la pestaña 1 y pulsa "Extraer tabla a Excel".</span>
+            </div>
+          </div>
+
+          <div class="rounded-lg border border-[#2e3644] bg-[#12161c] overflow-x-auto max-h-[45vh]">
+            <table class="w-full text-left border-collapse text-xs font-mono">
+              <thead id="pdfTableHead" class="bg-surface-850 text-slate-200 sticky top-0"></thead>
+              <tbody id="pdfTableBody" class="divide-y divide-[#2e3644]/60 text-slate-300">
+                <tr><td class="p-6 text-center text-slate-500 font-sans">Sin datos extraídos aún.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -1342,10 +1448,258 @@
       if (e.key === "Escape") {
         closeModal();
         closeAddTagModal();
+        closePdfExtractor();
         cancelAddTagMode();
         toggleDrawer(false);
       }
     });
+
+    // =========================================================================
+    // 9. EXTRACTOR DE PDF (PLANOS PNG HD + LISTADO EXCEL)
+    // =========================================================================
+    let loadedPdfDoc = null;
+    let loadedPdfName = "plano";
+    let pdfSelectedPages = new Set();
+    let extractedRows = [];
+    let extractedHeaders = [];
+    let selectedExcelCols = new Set();
+
+    function openPdfExtractor() {
+      toggleDrawer(false);
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+      document.getElementById("pdfExtractorModal").classList.remove("hidden");
+    }
+
+    function closePdfExtractor() {
+      const m = document.getElementById("pdfExtractorModal");
+      if (m) m.classList.add("hidden");
+    }
+
+    function switchPdfTab(tab) {
+      const isPages = tab === "pages";
+      document.getElementById("pdfPanelPages").classList.toggle("hidden", !isPages);
+      document.getElementById("pdfPanelExcel").classList.toggle("hidden", isPages);
+      document.getElementById("pdfTabPages").className = isPages
+        ? "py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition"
+        : "py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+      document.getElementById("pdfTabExcel").className = !isPages
+        ? "py-2 text-xs font-semibold border-b-2 border-emerald-400 text-emerald-300 transition"
+        : "py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+    }
+
+    async function handlePdfFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!window.pdfjsLib) {
+        showToast("No se cargó la librería pdf.js (requiere internet la primera vez).");
+        return;
+      }
+
+      loadedPdfName = file.name.replace(/\.pdf$/i, "").replace(/[^a-zA-Z0-9_-]+/g, "_");
+      document.getElementById("pdfFileInfo").textContent = `${file.name} (cargando...)`;
+      pdfSelectedPages.clear();
+
+      try {
+        const buffer = await file.arrayBuffer();
+        loadedPdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+        document.getElementById("pdfFileInfo").textContent = `${file.name} · ${loadedPdfDoc.numPages} págs.`;
+        document.getElementById("pdfPagesToolbar").classList.remove("hidden");
+        await renderPdfThumbnails();
+        updatePdfButtonsState();
+      } catch (err) {
+        console.error(err);
+        document.getElementById("pdfFileInfo").textContent = "Error al leer PDF";
+        showToast("No se pudo abrir el PDF.");
+      }
+    }
+
+    async function renderPdfThumbnails() {
+      const grid = document.getElementById("pdfPagesGrid");
+      grid.innerHTML = "";
+      for (let i = 1; i <= loadedPdfDoc.numPages; i++) {
+        const page = await loadedPdfDoc.getPage(i);
+        const vp = page.getViewport({ scale: 0.35 });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+
+        const card = document.createElement("div");
+        card.className = "rounded-lg border border-[#2e3644] bg-[#12161c] p-2 flex flex-col gap-2 cursor-pointer hover:border-sky-400/70 transition";
+        card.dataset.page = String(i);
+        card.onclick = (e) => {
+          if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+          togglePdfPageSelection(i);
+        };
+
+        canvas.className = "w-full h-auto rounded bg-white";
+        const footer = document.createElement("div");
+        footer.className = "flex items-center justify-between gap-1 text-[11px] font-mono text-slate-300";
+        footer.innerHTML = `
+          <label class="flex items-center gap-1.5 cursor-pointer select-none">
+            <input type="checkbox" data-pdf-check="${i}" class="accent-sky-400 w-3.5 h-3.5" onchange="togglePdfPageSelection(${i}, this.checked)" />
+            <span>Pág. ${i}</span>
+          </label>
+          <button type="button" onclick="downloadSinglePagePng(${i})" class="px-1.5 py-0.5 rounded bg-surface-800 hover:bg-surface-700 text-[10px] text-sky-300 border border-[#2e3644]">PNG</button>
+        `;
+        card.appendChild(canvas);
+        card.appendChild(footer);
+        grid.appendChild(card);
+      }
+    }
+
+    function togglePdfPageSelection(pageNum, forceState) {
+      const shouldSelect = typeof forceState === "boolean" ? forceState : !pdfSelectedPages.has(pageNum);
+      if (shouldSelect) pdfSelectedPages.add(pageNum);
+      else pdfSelectedPages.delete(pageNum);
+
+      const cb = document.querySelector(`[data-pdf-check="${pageNum}"]`);
+      if (cb) cb.checked = shouldSelect;
+      const card = document.querySelector(`[data-page="${pageNum}"]`);
+      if (card) {
+        card.classList.toggle("border-sky-400", shouldSelect);
+        card.classList.toggle("border-[#2e3644]", !shouldSelect);
+      }
+      updatePdfButtonsState();
+    }
+
+    function toggleAllPdfPages(selectAll) {
+      if (!loadedPdfDoc) return;
+      for (let i = 1; i <= loadedPdfDoc.numPages; i++) {
+        togglePdfPageSelection(i, selectAll);
+      }
+    }
+
+    function updatePdfButtonsState() {
+      const count = pdfSelectedPages.size;
+      document.getElementById("pdfSelectedCount").textContent = `${count} ${count === 1 ? "página marcada" : "páginas marcadas"}`;
+      document.getElementById("btnExportSelectedPng").disabled = count === 0;
+      document.getElementById("btnExtractTable").disabled = count === 0;
+    }
+
+    async function downloadSinglePagePng(pageNum) {
+      if (!loadedPdfDoc) return;
+      const scale = Number(document.getElementById("pdfScaleSelect").value || 3);
+      showToast(`Renderizando Pág. ${pageNum} a ${scale}×...`);
+      const page = await loadedPdfDoc.getPage(pageNum);
+      const vp = page.getViewport({ scale });
+      const canvas = document.createElement("canvas");
+      canvas.width = vp.width;
+      canvas.height = vp.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = `${loadedPdfName}_pag_${String(pageNum).padStart(3, "0")}.png`;
+      a.click();
+      showToast(`PNG Pág. ${pageNum} descargado.`);
+    }
+
+    async function exportSelectedPagesToPng() {
+      const pages = Array.from(pdfSelectedPages).sort((a, b) => a - b);
+      for (const p of pages) {
+        await downloadSinglePagePng(p);
+      }
+    }
+
+    async function extractTablesFromSelectedPages() {
+      if (!loadedPdfDoc || pdfSelectedPages.size === 0) return;
+      const pages = Array.from(pdfSelectedPages).sort((a, b) => a - b);
+      const allRows = [];
+
+      for (const p of pages) {
+        const page = await loadedPdfDoc.getPage(p);
+        const content = await page.getTextContent();
+        const linesMap = new Map();
+
+        // Agrupar fragmentos de texto por coordenada Y (fila)
+        for (const item of content.items) {
+          const text = String(item.str || "").trim();
+          if (!text) continue;
+          const yKey = Math.round(item.transform[5] / 4) * 4;
+          const xPos = item.transform[4];
+          if (!linesMap.has(yKey)) linesMap.set(yKey, []);
+          linesMap.get(yKey).push({ x: xPos, text });
+        }
+
+        const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
+        for (const y of sortedYs) {
+          const cells = linesMap.get(y)
+            .sort((a, b) => a.x - b.x)
+            .map(c => c.text);
+          if (cells.length >= 2) {
+            allRows.push([`Pág. ${p}`, ...cells]);
+          }
+        }
+      }
+
+      if (allRows.length === 0) {
+        showToast("No se detectó texto tabular en las páginas marcadas.");
+        return;
+      }
+
+      const maxCols = Math.max(...allRows.map(r => r.length));
+      extractedHeaders = Array.from({ length: maxCols }, (_, i) => i === 0 ? "Página" : `Columna ${i}`);
+      extractedRows = allRows.map(r => extractedHeaders.map((_, i) => r[i] || ""));
+      selectedExcelCols = new Set(extractedHeaders.map((_, i) => i));
+
+      renderExcelPreview();
+      switchPdfTab("excel");
+      document.getElementById("btnDownloadXlsx").disabled = false;
+      showToast(`${extractedRows.length} filas detectadas.`);
+    }
+
+    function renderExcelPreview() {
+      const box = document.getElementById("pdfColumnCheckboxes");
+      box.innerHTML = "";
+      extractedHeaders.forEach((h, idx) => {
+        const lbl = document.createElement("label");
+        lbl.className = "px-2.5 py-1 rounded bg-surface-950 border border-[#2e3644] flex items-center gap-1.5 cursor-pointer select-none";
+        lbl.innerHTML = `<input type="checkbox" class="accent-emerald-400 w-3.5 h-3.5" ${selectedExcelCols.has(idx) ? "checked" : ""} onchange="toggleExcelCol(${idx}, this.checked)" /><span class="font-mono text-[11px]">${h}</span>`;
+        box.appendChild(lbl);
+      });
+
+      const activeIdxs = Array.from(selectedExcelCols).sort((a, b) => a - b);
+      const thead = document.getElementById("pdfTableHead");
+      const tbody = document.getElementById("pdfTableBody");
+
+      thead.innerHTML = `<tr>${activeIdxs.map(i => `<th class="px-2.5 py-2 border-b border-[#2e3644] whitespace-nowrap">${extractedHeaders[i]}</th>`).join("")}</tr>`;
+      const preview = extractedRows.slice(0, 120);
+      tbody.innerHTML = preview.map(row =>
+        `<tr class="hover:bg-surface-850/60">${activeIdxs.map(i => `<td class="px-2.5 py-1.5 whitespace-nowrap">${String(row[i] || "").replace(/</g, "&lt;")}</td>`).join("")}</tr>`
+      ).join("");
+    }
+
+    function toggleExcelCol(idx, checked) {
+      if (checked) selectedExcelCols.add(idx);
+      else selectedExcelCols.delete(idx);
+      renderExcelPreview();
+    }
+
+    function downloadExtractedExcel() {
+      if (!window.XLSX || extractedRows.length === 0) {
+        showToast("No hay datos para exportar.");
+        return;
+      }
+      const activeIdxs = Array.from(selectedExcelCols).sort((a, b) => a - b);
+      if (activeIdxs.length === 0) {
+        showToast("Selecciona al menos una columna.");
+        return;
+      }
+
+      const sheetData = [
+        activeIdxs.map(i => extractedHeaders[i]),
+        ...extractedRows.map(row => activeIdxs.map(i => row[i] || ""))
+      ];
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+      XLSX.utils.book_append_sheet(wb, ws, "Listado");
+      XLSX.writeFile(wb, `${loadedPdfName}_listado.xlsx`);
+      showToast(`Descargado ${loadedPdfName}_listado.xlsx`);
+    }
 
     window.addEventListener("load", () => {
       updateCacheCount();
