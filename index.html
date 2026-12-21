@@ -954,6 +954,11 @@
                 </div>
                 ${item.sam && item.sam !== "—" ? `<button onclick="copyValue('${item.sam}', 'Código SAM')" class="px-2 py-1 rounded bg-surface-800 hover:bg-surface-700 border border-surface-700 text-[11px] text-slate-100 shrink-0">Copiar</button>` : ""}
               </div>
+              ${item.folio && item.folio !== "—" ? `
+              <div class="bg-surface-900 border border-surface-700 rounded-md px-3 py-2">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Página de referencia</div>
+                <div class="font-mono text-xs text-slate-200">${item.folio}</div>
+              </div>` : ""}
             </div>
             ${item.desc ? `<div class="bg-surface-900 border border-surface-700 rounded-md px-2.5 py-2"><div class="text-[10px] uppercase tracking-wider text-slate-400 mb-0.5">Referencia</div><div class="font-mono text-xs text-slate-300 break-words">${item.desc}</div></div>` : ""}
           `;
@@ -1177,22 +1182,37 @@
         if (!folderTagDB[targetFolder]) folderTagDB[targetFolder] = {};
 
         let loadedCount = 0;
+        const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+        const normalizeKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
         rows.forEach((row) => {
           const norm = {};
           Object.keys(row).forEach((k) => {
-            norm[String(k).trim().toUpperCase()] = row[k];
+            norm[normalizeKey(k)] = row[k];
           });
-          const tagVal = String(norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || "").trim().toUpperCase();
+
+          const tagVal = String(
+            norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] || norm["DESIGNACION"] ||
+            (headers[0] ? row[headers[0]] : "") || ""
+          ).trim().toUpperCase();
           if (!tagVal) return;
 
-          const samVal = String(norm["SAM"] || norm["N° PARTE"] || norm["PARTE"] || norm["NUMERO DE PARTE"] || "—").trim();
+          const samVal = String(
+            norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N° PARTE"] || norm["N PARTE"] ||
+            norm["NO PARTE"] || norm["PARTE"] || norm["REF"] || norm["REFERENCIA"] ||
+            (headers[1] ? row[headers[1]] : "") || "—"
+          ).trim();
+          const folioVal = String(
+            norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
+            (headers[2] ? row[headers[2]] : "") || "—"
+          ).trim();
           const item = {
             sam: samVal || "—",
             ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
             sap: String(norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
             stock: Number(norm["STOCK"] || 0) || 0,
             desc: String(norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde ${file.name}`).trim(),
-            folio: String(norm["FOLIO"] || norm["PAGINA"] || "—").trim()
+            folio: folioVal || "—"
           };
 
           if (!folderTagDB[targetFolder][tagVal]) folderTagDB[targetFolder][tagVal] = [];
