@@ -1583,24 +1583,41 @@
       if (!loadedPdfDoc) return;
       const scale = Number(document.getElementById("pdfScaleSelect").value || 3);
       showToast(`Renderizando Pág. ${pageNum} a ${scale}×...`);
-      const page = await loadedPdfDoc.getPage(pageNum);
-      const vp = page.getViewport({ scale });
-      const canvas = document.createElement("canvas");
-      canvas.width = vp.width;
-      canvas.height = vp.height;
-      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+      try {
+        const page = await loadedPdfDoc.getPage(pageNum);
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
 
-      const a = document.createElement("a");
-      a.href = canvas.toDataURL("image/png");
-      a.download = `${loadedPdfName}_pag_${String(pageNum).padStart(3, "0")}.png`;
-      a.click();
-      showToast(`PNG Pág. ${pageNum} descargado.`);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        if (!blob) throw new Error("El navegador no pudo generar la imagen PNG.");
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${loadedPdfName}_pag_${String(pageNum).padStart(3, "0")}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast(`PNG Pág. ${pageNum} descargado.`);
+      } catch (err) {
+        console.error("Error exportando PNG:", err);
+        showToast(`Error al exportar Pág. ${pageNum}: ${err.message || "intenta con 2×"}`);
+      }
     }
 
     async function exportSelectedPagesToPng() {
       const pages = Array.from(pdfSelectedPages).sort((a, b) => a - b);
+      if (pages.length === 0) {
+        showToast("Marca al menos una página primero.");
+        return;
+      }
       for (const p of pages) {
         await downloadSinglePagePng(p);
+        await new Promise((r) => setTimeout(r, 350));
       }
     }
 
