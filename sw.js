@@ -1,37 +1,53 @@
-const CACHE_NAME = 'planos-qr-v1.3.9';
+const CACHE_NAME = 'planos-sw-v7';
+
+// Recursos base que se precargan al instalar el Service Worker
+const PRECACHE_URLS = [
+  './',
+  './index.html',
+  'https://cdn.tailwindcss.com',
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap'
+];
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(PRECACHE_URLS).catch(() => Promise.resolve());
+    })
+  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(
+    caches.keys().then((keys) => {
+      return Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      );
+    })
+  );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
 
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+  // No interceptar peticiones que no sean GET ni la API de Apps Script
+  if (req.method !== 'GET' || req.url.includes('script.google.com')) {
+    return;
+  }
 
-  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
-  if (!isHtml) return;
-
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cleanUrl = url.origin + url.pathname;
-    try {
-      const fresh = await fetch(new Request(cleanUrl, { cache: 'no-store' }));
-      if (fresh && fresh.ok) {
-        await cache.put(cleanUrl, fresh.clone());
-        return fresh;
-      }
-    } catch (e) {}
-    return (await cache.match(cleanUrl)) || (await cache.match(req)) || Response.error();
-  })());
+  // Estrategia Network-First con respaldo en caché para funcionar 100% offline
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && (res.status === 200 || res.type === 'opaque')) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
 });
