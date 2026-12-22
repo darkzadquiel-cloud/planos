@@ -627,31 +627,7 @@
     const MENU_TAB_ACTIVE = "py-2.5 text-xs font-semibold border-b-2 border-slate-200 text-slate-100 transition";
     const MENU_TAB_IDLE   = "py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
 
-    const SAP_CATALOG = {
-      "KA3S":   [{ sam: "SAM8317P05241", ubic: "ALT-P11-F1", sap: "79046", stock: 2, desc: "SAM8317P05241-MODULO/SICK/UE410-MM4", folio: "30.C3 (Pág. nom. 108)" }],
-      "KA10S":  [
-        { sam: "SAM8365P00522", ubic: "P1-B10", sap: "72023", stock: 2, desc: "RELE-SAM8365P00522", folio: "31.D2 (Pág. nom. 108)" },
-        { sam: "SAM8365P00522 / SAM8365P00528", ubic: "P2-G6", sap: "72024", stock: 3, desc: "SAM8365P00522-SAM8365P00528", folio: "31.D2 / 88.E4 (Pág. nom. 108)" }
-      ],
-      "KA1S":   [{ sam: "SAM8365P00528", ubic: "P2-G6", sap: "72024", stock: 3, desc: "SAM8365P00522-SAM8365P00528", folio: "88.E4 (Pág. nom. 108)" }],
-      "KA11S":  [{ sam: "SAM8350P00318", ubic: "P1-B6", sap: "72022", stock: 2, desc: "RELE-SAM8350P00318", folio: "31.E6 (Pág. nom. 108)" }],
-      "DA36":   [{ sam: "SAM8346P02464", ubic: "P1-D2", sap: "84001", stock: 1, desc: "MODULO-120V-SM322-SAM8346P02464-BOBST", folio: "49.B2 (Pág. nom. 107)" }],
-      "DA32":   [{ sam: "SAM8346P02464", ubic: "P1-D2", sap: "84001", stock: 1, desc: "MODULO-120V-SM322-SAM8346P02464-BOBST", folio: "49.B2 (Pág. nom. 107)" }],
-      "DE5":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "DE390":  [{ sam: "SAM8346P02674", ubic: "P1-D2", sap: "83998", stock: 1, desc: "MODULO-ANALOG-ET200S-SAM8346P02674-BOBST", folio: "54.B5 (Pág. nom. 107)" }],
-      "DE2":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "DE1":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "DE0":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "U1T":    [{ sam: "SAM8346P00782", ubic: "ALT-P11-E1", sap: "74759", stock: 2, desc: "CODIFICADOR-SAM8346P00782", folio: "21.D4, 21.D6 (Pág. nom. 114)" }],
-      "U2T":    [{ sam: "SAM8346P00782", ubic: "ALT-P11-E1", sap: "74759", stock: 2, desc: "CODIFICADOR-SAM8346P00782", folio: "21.D4, 21.D6 (Pág. nom. 114)" }],
-      "U1L":    [{ sam: "SAM8346P00786", ubic: "P2-G8", sap: "77027", stock: 1, desc: "CODIFICADOR-SAM8346P00786-BOBST", folio: "48.B2 (Pág. nom. 114)" }],
-      "BQ1L":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "BQ1M":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "BQ7F":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "BQ2L":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "B10KER": [{ sam: "SAM8317P05234", ubic: "P9-C5", sap: "88281", stock: 1, desc: "SAM8317P05234-SICK-M4000-BOBST.", folio: "30.B6 (Pág. nom. 105)" }]
-    };
-
+    // Sin datos fijos de prueba: el 100% de TAGs y SAP se consulta desde los archivos cargados.
     let drivePlanos = [];
     let folderTagDB = {};
     let currentSheetFolder = "";
@@ -904,9 +880,18 @@
       body.innerHTML = "";
       const badge = document.getElementById("modalStockBadge");
       if (!hs.items || hs.items.length === 0) {
+        const folders = Object.keys(folderTagDB);
+        const totalLoaded = folders.reduce((acc, k) => acc + Object.keys(folderTagDB[k] || {}).length, 0);
         badge.textContent = "Sin cruce SAP";
         badge.className = "px-2 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wide bg-slate-700/40 text-slate-300 border border-slate-600/40";
-        body.innerHTML = `<div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-1.5"><p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${hs.tag}</span> detectado</p><p class="text-xs text-slate-400">Sin registro asociado en el archivo TAG ni cruce de datos con SAP.</p></div>`;
+        body.innerHTML = `<div class="rounded-lg border border-surface-700 bg-surface-950 p-4 text-center space-y-2">
+          <p class="text-sm font-semibold text-slate-100">TAG <span class="font-mono text-white">${hs.tag}</span> detectado</p>
+          <p class="text-xs text-slate-400">Sin registro asociado en el archivo TAG ni cruce de datos con SAP.</p>
+          <div class="pt-2 border-t border-surface-800 text-[11px] font-mono text-slate-400 space-y-0.5">
+            <div>Base TAG en memoria: <span class="${totalLoaded > 0 ? 'text-emerald-400' : 'text-amber-300'}">${totalLoaded} registro(s)</span></div>
+            <div>Carpeta buscada: <span class="text-slate-200">${currentSheetFolder || "(sin carpeta)"}</span></div>
+          </div>
+        </div>`;
         document.getElementById("sapModal").classList.remove("hidden");
         return;
       }
@@ -1151,19 +1136,37 @@
     }
 
     function resolveTagItems(rawTag, folder) {
-      const cleanTag = String(rawTag || "").trim().toUpperCase();
+      const normalizeTag = (t) => String(t || "").trim().toUpperCase().replace(/\s+/g, "");
+      const cleanTag = normalizeTag(rawTag);
       if (!cleanTag) return [];
+
+      const findInFolder = (fName) => {
+        const bucket = folderTagDB[fName];
+        if (!bucket) return null;
+        if (bucket[cleanTag]) return bucket[cleanTag];
+        const foundKey = Object.keys(bucket).find((k) => normalizeTag(k) === cleanTag);
+        return foundKey ? bucket[foundKey] : null;
+      };
+
       const fKey = String(folder || currentSheetFolder || "").trim();
-      // 1) Buscar primero en el archivo TAG de la misma carpeta
-      if (fKey && folderTagDB[fKey] && folderTagDB[fKey][cleanTag]) {
-        return folderTagDB[fKey][cleanTag];
+      // 1) Buscar en la carpeta exacta del plano
+      if (fKey) {
+        const hit = findInFolder(fKey);
+        if (hit) return hit;
       }
-      // 2) Buscar en carpeta global (si se cargó localmente sin subcarpeta específica)
-      if (folderTagDB["__GLOBAL__"] && folderTagDB["__GLOBAL__"][cleanTag]) {
-        return folderTagDB["__GLOBAL__"][cleanTag];
+      // 2) Buscar en carpeta global
+      const globalHit = findInFolder("__GLOBAL__");
+      if (globalHit) return globalHit;
+
+      // 3) Respaldo: buscar en cualquier carpeta cargada si difiere el nombre de subcarpeta
+      for (const k of Object.keys(folderTagDB)) {
+        if (k === fKey || k === "__GLOBAL__") continue;
+        const anyHit = findInFolder(k);
+        if (anyHit) return anyHit;
       }
-      // 3) Respaldo en catálogo fijo
-      return SAP_CATALOG[cleanTag] || [];
+
+      // Sin datos fijos en el index: solo se muestran resultados de archivos cargados
+      return [];
     }
 
     async function handleLocalTagExcelUpload(event) {
@@ -1308,6 +1311,59 @@
         drivePlanos = Array.isArray(data.planos) ? data.planos : [];
         if (data.tags && typeof data.tags === "object") {
           folderTagDB = { ...folderTagDB, ...data.tags };
+          localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
+          updateTagDbStatus();
+        }
+        // Si hay archivos .xlsx / .xls en Drive, descargarlos vía proxy base64 y leerlos con SheetJS
+        if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
+          for (const f of data.tagFilesXlsx) {
+            try {
+              const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}`);
+              if (!xRes.ok) continue;
+              const xData = await xRes.json();
+              if (!xData.ok || !xData.dataUrl) continue;
+              const b64 = xData.dataUrl.split(",")[1];
+              const wb = XLSX.read(b64, { type: "base64" });
+              const ws = wb.Sheets[wb.SheetNames[0]];
+              const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
+              const targetFolder = f.subcarpeta || "__GLOBAL__";
+              if (!folderTagDB[targetFolder]) folderTagDB[targetFolder] = {};
+
+              const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+              const normKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+              rows.forEach((row) => {
+                const norm = {};
+                Object.keys(row).forEach((k) => { norm[normKey(k)] = row[k]; });
+                const tagVal = String(
+                  norm["TAG"] || norm["CODIGO"] || norm["COMPONENTE"] ||
+                  (headers[0] ? row[headers[0]] : "") || ""
+                ).trim().toUpperCase();
+                if (!tagVal) return;
+
+                const samVal = String(
+                  norm["NUMERO DE PARTE"] || norm["SAM"] || norm["N PARTE"] || norm["NO PARTE"] ||
+                  norm["PARTE"] || norm["REFERENCIA"] || (headers[1] ? row[headers[1]] : "") || "—"
+                ).trim();
+                const folioVal = String(
+                  norm["PAGINA DE REFERENCIA"] || norm["FOLIO"] || norm["PAGINA"] ||
+                  (headers[2] ? row[headers[2]] : "") || "—"
+                ).trim();
+
+                if (!folderTagDB[targetFolder][tagVal]) folderTagDB[targetFolder][tagVal] = [];
+                folderTagDB[targetFolder][tagVal].push({
+                  sam: samVal || "—",
+                  ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
+                  sap: String(norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
+                  stock: Number(norm["STOCK"] || 0) || 0,
+                  desc: String(norm["DESCRIPCION"] || norm["DESC"] || `Cargado desde Drive (${f.nombre})`).trim(),
+                  folio: folioVal || "—"
+                });
+              });
+            } catch (e) {
+              console.warn("Error leyendo .xlsx desde Drive:", f.nombre, e);
+            }
+          }
           localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
           updateTagDbStatus();
         }
