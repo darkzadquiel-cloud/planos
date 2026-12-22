@@ -1,4 +1,4 @@
-const CACHE_NAME = 'planos-sw-v10';
+const CACHE_NAME = 'planos-sw-v11';
 const STATIC_ASSETS = [
   './',
   './index.html'

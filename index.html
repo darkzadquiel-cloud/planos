@@ -1252,11 +1252,9 @@
       if (btn) btn.disabled = true;
       if (label) label.textContent = "Sincronizando...";
       try {
-        const sep = DRIVE_API_URL.includes("?") ? "&" : "?";
-        const res = await fetch(`${DRIVE_API_URL}${sep}_t=${Date.now()}`, {
+        const res = await fetch(`${DRIVE_API_URL}?_t=${Date.now()}`, {
           method: "GET",
-          redirect: "follow",
-          cache: "no-store"
+          redirect: "follow"
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rawText = await res.text();
@@ -1277,10 +1275,9 @@
         if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
           for (const f of data.tagFilesXlsx) {
             try {
-              const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}`, {
+              const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}&_t=${Date.now()}`, {
                 method: "GET",
-                redirect: "follow",
-                cache: "no-store"
+                redirect: "follow"
               });
               if (!xRes.ok) continue;
               const xData = await xRes.json();
