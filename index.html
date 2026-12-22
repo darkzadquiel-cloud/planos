@@ -1,1022 +1,1483 @@
 <!DOCTYPE html>
-<html lang="es" class="dark">
+<html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0" />
-  <title>Visor Interactivo de Planos — Bobst SAM38751M00</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#090d16">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Planos Técnicos & QR</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            matte: {
-              950: '#090b0f',
-              900: '#101318',
-              850: '#161a22',
-              800: '#1d222d',
-              700: '#2c3342',
-            },
-            accent: {
-              orange: '#F97316',
-              green: '#10B981',
-            }
-          }
-        }
-      }
-    }
-  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <style>
-    body {
-      background-color: #090b0f;
-      color: #f1f5f9;
-      -webkit-tap-highlight-color: transparent;
-      overflow-x: hidden;
-    }
-
-    /* Contenedor del plano con proporción A3 horizontal (2382 x 1684 ≈ 1.4145) */
-    .sheet-wrapper {
-      aspect-ratio: 2382 / 1684;
+    * { box-sizing: border-box; }
+    html {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overflow-x: clip;
+      overflow-y: auto;
+      height: auto;
+      min-height: 100%;
       width: 100%;
-      max-width: 1320px;
-      position: relative;
-      background: #ffffff;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
-      transform-origin: top center;
-      transition: transform 0.2s ease-out;
-    }
-
-    /* Botones/Hotspots transparentes sobre el TAG */
-    .hotspot {
-      position: absolute;
-      background: transparent;
-      border: 1.5px solid transparent;
-      border-radius: 4px;
-      cursor: pointer;
-      z-index: 20;
-      transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      margin: 0;
       padding: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
     }
-
-    /* Al pasar el mouse o enfocar, borde sutil */
-    .hotspot:hover,
-    .hotspot:focus-visible {
-      background-color: rgba(249, 115, 22, 0.18);
-      border-color: rgba(249, 115, 22, 0.9);
-      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.25);
-      outline: none;
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+      overscroll-behavior-y: contain;
+      overflow-x: clip;
+      overflow-y: visible;
+      height: auto;
+      min-height: 100vh;
+      width: 100%;
+      max-width: 100vw;
+      margin: 0;
+      padding: 0;
     }
-
-    /* Modo "Resaltar botones" activado por el técnico */
-    .show-hotspots .hotspot {
-      background-color: rgba(249, 115, 22, 0.16);
-      border: 1.5px dashed rgba(249, 115, 22, 0.9);
-      box-shadow: 0 0 10px rgba(249, 115, 22, 0.22);
-    }
-
-    .show-hotspots .hotspot.no-sap {
-      background-color: rgba(56, 189, 248, 0.14);
-      border: 1.5px dashed rgba(56, 189, 248, 0.85);
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.2);
-    }
-
-    .show-hotspots .hotspot:hover {
-      background-color: rgba(249, 115, 22, 0.3);
-      border-style: solid;
-    }
-
-    .show-hotspots .hotspot.no-sap:hover {
-      background-color: rgba(56, 189, 248, 0.28);
-      border-style: solid;
-    }
-
-    /* Etiqueta flotante discreta solo visible en hover o modo resaltar */
-    .hotspot .hs-tip {
-      opacity: 0;
-      pointer-events: none;
-      position: absolute;
-      bottom: calc(100% + 4px);
-      left: 50%;
-      transform: translateX(-50%);
-      background: #101318;
-      color: #f97316;
-      border: 1px solid #f97316;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
-      font-weight: 700;
-      padding: 1px 5px;
-      border-radius: 3px;
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .card-glow { background: linear-gradient(145deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.92)); border: 1px solid rgba(148, 163, 184, 0.14); }
+    .card-glow:hover { border-color: rgba(245, 158, 11, 0.45); }
+    select.safe-select {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      display: block;
+      text-overflow: ellipsis;
       white-space: nowrap;
-      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-      transition: opacity 0.15s ease;
+      overflow: hidden;
     }
-
-    .hotspot:hover .hs-tip,
-    .show-hotspots .hotspot .hs-tip {
-      opacity: 1;
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; background: white !important; color: black !important; }
     }
-
-    .hotspot.no-sap .hs-tip {
-      color: #38bdf8;
-      border-color: #38bdf8;
-    }
-
-    /* Modal animation */
-    @keyframes modalPop {
-      from { opacity: 0; transform: scale(0.96) translateY(8px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    .modal-animate {
-      animation: modalPop 0.18s ease-out forwards;
-    }
-
-    /* Scrollbar oscuro */
-    ::-webkit-scrollbar { width: 8px; height: 8px; }
-    ::-webkit-scrollbar-track { background: #101318; }
-    ::-webkit-scrollbar-thumb { background: #2c3342; border-radius: 4px; }
-    ::-webkit-scrollbar-thumb:hover { background: #475569; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col font-sans selection:bg-orange-500/30 selection:text-orange-200">
+<body class="min-h-screen flex flex-col">
 
-  <!-- Barra superior compacta industrial -->
-  <header class="bg-matte-900 border-b border-matte-700 sticky top-0 z-40 shadow-md">
-    <div class="max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-      
-      <!-- Título -->
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-md bg-orange-500 flex items-center justify-center shrink-0 shadow shadow-orange-950/60">
-          <svg class="w-5 h-5 text-matte-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"/>
-          </svg>
-        </div>
-        <div class="leading-tight">
-          <h1 class="text-sm sm:text-base font-bold text-white tracking-tight">
-            Visor Interactivo de Planos — <span class="text-orange-400">Bobst SAM38751M00</span>
-          </h1>
-          <p class="text-[11px] font-mono text-slate-400">Toque cualquier TAG del dibujo para ver ubicación SAP</p>
+  <!-- Indicador Pull-to-Refresh -->
+  <div id="ptr-indicator" class="fixed top-0 left-0 right-0 z-40 flex items-center justify-center pointer-events-none transition-transform duration-150 -translate-y-full">
+    <div class="mt-3 px-4 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/50 text-amber-300 text-xs font-bold shadow-xl flex items-center gap-2">
+      <span id="ptr-icon">⬇️</span>
+      <span id="ptr-text">Desliza para actualizar</span>
+    </div>
+  </div>
+
+  <!-- Barra Superior Compacta -->
+  <header class="sticky top-0 z-30 w-full bg-[#090d16]/95 backdrop-blur-md border-b border-slate-800/80 px-3.5 py-3">
+    <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="brand-icon-btn" onclick="checkAppUpdate(true)" title="Buscar actualización de la app" class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-lg shrink-0 select-none active:scale-95 transition">
+          ⚡
+        </button>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">Planos <span onclick="registerDevEasterEgg()" class="select-none">Técnicos</span></h1>
+            <span id="app-ver-badge" class="mono text-[9px] px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-400 border border-slate-700/70 shrink-0">v1.3.5</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate" id="sync-status">Sincronizando...</p>
         </div>
       </div>
 
-      <!-- Selector de Lámina -->
-      <div class="flex items-center bg-matte-950 p-1 rounded-lg border border-matte-700">
-        <button id="tabPage6" onclick="switchSheet('page6')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-400 hover:text-white">
-          Tablero Eléctrico (Pág. 6 — SAM38751M00A)
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="install-pwa-btn" onclick="installPWA()" class="hidden px-2.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 transition flex items-center gap-1">
+          📲 <span class="hidden sm:inline">Instalar</span>
         </button>
-        <button id="tabPage10" onclick="switchSheet('page10')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition bg-matte-800 text-white shadow">
-          Vista General Máquina (Pág. 10 — SAM38751M00C)
+        <button onclick="openBatchPrintModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition flex items-center gap-1.5 shadow-lg shadow-amber-500/20">
+          🖨️ <span>Hoja QR</span>
         </button>
-      </div>
-
-      <!-- Selector dinámico de planos desde Google Drive -->
-      <div id="driveSelectorWrap" class="hidden flex items-center gap-1.5 bg-matte-950 px-2 py-1 rounded-lg border border-emerald-500/40">
-        <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" title="Conectado a Google Drive"></span>
-        <select id="drivePlanSelect" onchange="selectDriveSheet(this.value)" class="bg-matte-950 text-xs font-semibold text-white focus:outline-none cursor-pointer max-w-[200px]">
-        </select>
-      </div>
-
-      <!-- Controles: Resaltar botones + Zoom -->
-      <div class="flex items-center gap-2 flex-wrap">
-        <!-- Botón Sincronizar con Google Drive -->
-        <button id="syncDriveBtn" onclick="loadFromDrive()" title="Leer planos y coordenadas desde Google Drive" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white flex items-center gap-1.5 transition cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-          </svg>
-          <span id="syncDriveLabel">Sincronizar Drive</span>
-        </button>
-
-        <!-- Botón para cargar la imagen real del plano actual -->
-        <input id="imageFileInput" type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
-        <button onclick="document.getElementById('imageFileInput').click()" class="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-400 text-xs font-bold text-matte-950 flex items-center gap-1.5 transition cursor-pointer">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-          </svg>
-          <span>Cargar plano real</span>
-        </button>
-
-        <!-- Botón Detectar TAGs automáticamente con Gemini Vision -->
-        <button id="aiScanBtn" onclick="detectTagsWithGemini()" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-xs font-bold text-matte-950 flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60 disabled:cursor-wait">
-          <svg id="aiScanIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
-          </svg>
-          <span id="aiScanLabel">Detectar TAGs con IA</span>
-        </button>
-
-        <!-- Exportar JSON de los botones del plano actual -->
-        <button onclick="exportCurrentSheetJSON()" title="Exportar coordenadas JSON" class="px-2.5 py-1.5 rounded-lg border border-matte-700 bg-matte-850 hover:bg-matte-800 text-xs font-semibold text-slate-200 transition cursor-pointer">
-          Exportar JSON
-        </button>
-
-        <!-- Switch Resaltar Botones -->
-        <label class="px-3 py-1.5 rounded-lg border border-matte-700 bg-matte-850 hover:bg-matte-800 text-xs font-semibold text-slate-200 flex items-center gap-2 cursor-pointer transition select-none">
-          <input id="toggleHighlightCheck" type="checkbox" onchange="toggleHighlight(this.checked)" class="accent-orange-500 w-3.5 h-3.5 rounded cursor-pointer" />
-          <span>Mostrar zonas de botones</span>
-        </label>
-
-        <!-- Zoom Controls -->
-        <div class="flex items-center bg-matte-950 border border-matte-700 rounded-lg overflow-hidden">
-          <button onclick="changeZoom(-0.2)" title="Alejar" class="px-2.5 py-1.5 text-slate-300 hover:bg-matte-800 hover:text-white font-mono text-sm font-bold transition">−</button>
-          <button onclick="resetZoom()" id="zoomLabel" title="Restablecer 100%" class="px-2.5 py-1.5 text-xs font-mono font-bold text-orange-400 hover:bg-matte-800 border-x border-matte-700 min-w-[54px] text-center transition">100%</button>
-          <button onclick="changeZoom(0.2)" title="Acercar" class="px-2.5 py-1.5 text-slate-300 hover:bg-matte-800 hover:text-white font-mono text-sm font-bold transition">+</button>
-        </div>
       </div>
     </div>
   </header>
 
-  <!-- Área principal: Lienzo del plano con scroll/pan limpio -->
-  <main class="flex-1 overflow-auto p-3 sm:p-5 flex justify-center items-start bg-matte-950" id="canvasViewport">
-    
-    <!-- Contenedor A3 Horizontal con botones transparentes -->
-    <div id="sheetStage" class="sheet-wrapper rounded-sm overflow-hidden">
-      
-      <!-- =========================================================
-           LÁMINA 1: PÁGINA 6 — TABLERO ELÉCTRICO (SAM38751M00A)
-           Usa directamente la imagen original del plano (page_6.png)
-           ========================================================= -->
-      <div id="sheetPage6" class="w-full h-full relative bg-matte-900 hidden">
-        <img id="imgPage6" src="page_6.png" alt="Plano Original Página 6 — SAM38751M00A"
-             class="w-full h-full object-contain block select-none pointer-events-none"
-             onload="this.classList.remove('hidden'); document.getElementById('emptyPage6').classList.add('hidden'); document.getElementById('hotspotsPage6').classList.remove('hidden');"
-             onerror="this.classList.add('hidden'); document.getElementById('emptyPage6').classList.remove('hidden'); document.getElementById('hotspotsPage6').classList.add('hidden');" />
-        <div id="emptyPage6" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-matte-900 text-slate-300 border-2 border-dashed border-matte-700 m-4 rounded-xl">
-          <p class="text-sm font-bold text-white mb-1">Sube o coloca aquí el plano original: <code class="font-mono text-orange-400">page_6.png</code></p>
-          <p class="text-xs text-slate-400 mb-4 max-w-md">No se replica el plano. Usa tu imagen PNG/JPG original y los botones invisibles quedarán superpuestos en las coordenadas porcentuales.</p>
-          <button onclick="document.getElementById('imageFileInput').click()" class="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-400 text-xs font-bold text-matte-950 transition">
-            Seleccionar imagen page_6.png
-          </button>
-        </div>
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-3.5 py-4 space-y-4">
 
-        <!-- Capa de Hotspots Página 6 (coordenadas %) -->
-        <div id="hotspotsPage6" class="absolute inset-0 hidden"></div>
+    <!-- Buscador y Filtros -->
+    <section class="card-glow rounded-2xl p-3.5 space-y-3 w-full overflow-hidden">
+      <div class="relative w-full">
+        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+        <input id="search-input" type="text" oninput="render()" placeholder="Buscar plano, repuesto, máquina, código o carpeta..." class="w-full bg-slate-950/90 border border-slate-700/80 rounded-xl pl-10 pr-9 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
+        <button id="clear-search" onclick="document.getElementById('search-input').value=''; render();" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-bold">✕</button>
       </div>
 
-      <!-- =========================================================
-           LÁMINA 2: PÁGINA 10 — VISTA GENERAL MÁQUINA (SAM38751M00C)
-           Usa directamente la imagen original del plano (image_c0ec24.png)
-           ========================================================= -->
-      <div id="sheetPage10" class="w-full h-full relative bg-matte-900">
-        <img id="imgPage10" src="image_c0ec24.png" alt="Plano Original Página 10 — SAM38751M00C"
-             class="w-full h-full object-contain block select-none pointer-events-none"
-             onload="this.classList.remove('hidden'); document.getElementById('emptyPage10').classList.add('hidden'); document.getElementById('hotspotsPage10').classList.remove('hidden');"
-             onerror="this.classList.add('hidden'); document.getElementById('emptyPage10').classList.remove('hidden'); document.getElementById('hotspotsPage10').classList.add('hidden');" />
-        <div id="emptyPage10" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-matte-900 text-slate-300 border-2 border-dashed border-matte-700 m-4 rounded-xl">
-          <p class="text-sm font-bold text-white mb-1">Sube o coloca aquí el plano original: <code class="font-mono text-orange-400">image_c0ec24.png</code></p>
-          <p class="text-xs text-slate-400 mb-4 max-w-md">No se replica el plano. Usa tu imagen PNG/JPG original y los botones invisibles quedarán superpuestos en las coordenadas porcentuales.</p>
-          <button onclick="document.getElementById('imageFileInput').click()" class="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-400 text-xs font-bold text-matte-950 transition">
-            Seleccionar imagen image_c0ec24.png
-          </button>
-        </div>
-
-        <!-- Capa de Hotspots Página 10 (coordenadas %) -->
-        <div id="hotspotsPage10" class="absolute inset-0 hidden"></div>
+      <!-- Filtros por Tipo -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button onclick="setTypeFilter('all')" id="flt-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0">Todos</button>
+        <button onclick="setTypeFilter('electrico')" id="flt-electrico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">⚡ Eléctrico</button>
+        <button onclick="setTypeFilter('mecanico')" id="flt-mecanico" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">⚙️ Mecánico</button>
+        <button onclick="setTypeFilter('excel')" id="flt-excel" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0">📊 Excel</button>
       </div>
 
-    </div>
+      <!-- Selector de Área a ancho completo -->
+      <div class="w-full overflow-hidden">
+        <select id="area-filter" onchange="onAreaChange()" class="safe-select bg-slate-950/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+          <option value="all">🏭 Todas las áreas</option>
+        </select>
+      </div>
+
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800/70">
+        <span id="counter-label">0 archivos</span>
+        <button onclick="toggleAllFolders()" id="toggle-folders-btn" class="text-amber-400 hover:text-amber-300 font-semibold">📂 Expandir todas</button>
+      </div>
+    </section>
+
+    <!-- Árbol de Carpetas -->
+    <section id="plans-container" class="space-y-2.5 pb-10 w-full"></section>
+
   </main>
 
-  <!-- Barra inferior informativa discreta -->
-  <footer class="bg-matte-900 border-t border-matte-700 px-4 py-2 text-center sm:text-left flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-    <p>
-      <span class="text-orange-400 font-semibold">Tip:</span> Mantén <kbd class="px-1.5 py-0.5 rounded bg-matte-800 font-mono text-slate-200">Shift</kbd> + clic sobre el plano para copiar coordenadas <code class="font-mono text-slate-200">%</code> exactas de un nuevo botón.
-    </p>
-    <p class="font-mono text-slate-500">ESC cierra ventana · Botones transparentes activos</p>
-  </footer>
-
-  <!-- =========================================================
-       VENTANA EMERGENTE (MODAL) DE DATOS SAP
-       ========================================================= -->
-  <div id="sapModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="handleBackdropClick(event)">
-    <div class="modal-animate bg-matte-900 border border-matte-700 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-      
-      <!-- Header Modal -->
-      <div class="px-5 py-4 bg-matte-850 border-b border-matte-700 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <h2 id="modalTagTitle" class="text-3xl font-black font-mono text-white tracking-tight">KA3S</h2>
-          <span id="modalStockBadge" class="px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">
-            En Stock
-          </span>
+  <!-- Modal Visor PDF Pantalla Completa Nativa -->
+  <div id="pdf-modal" style="position:fixed;inset:0;width:100vw;height:100vh;z-index:9999;touch-action:none;" class="bg-[#070a10] hidden flex-col overflow-hidden select-none">
+    <div class="px-3 py-2 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <button onclick="closePDFViaBack()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">←</button>
+        <div class="min-w-0">
+          <h3 id="pdf-title" class="font-bold text-white text-xs sm:text-sm truncate">Plano</h3>
+          <div class="flex items-center gap-2 text-[10px] text-slate-400">
+            <span id="pdf-subtitle" class="truncate"></span>
+          </div>
         </div>
-        <button onclick="closeModal()" aria-label="Cerrar" class="w-9 h-9 rounded-lg bg-matte-800 hover:bg-matte-700 text-slate-300 hover:text-white flex items-center justify-center text-xl font-bold transition">
-          &times;
-        </button>
       </div>
 
-      <!-- Contenido Dinámico (1 o más tarjetas si tiene múltiples registros como KA10S) -->
-      <div id="modalBody" class="p-5 space-y-4 overflow-y-auto"></div>
+      <!-- Buscador interno compacto -->
+      <div class="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1">
+        <input id="pdf-search-input" type="text" placeholder="Buscar (KM1)..." onkeydown="if(event.key==='Enter') searchInPDF()" class="bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none w-24 sm:w-36 mono">
+        <button onclick="searchInPDF()" class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[11px]">🔍</button>
+        <span id="pdf-search-count" class="mono text-[10px] text-amber-400 hidden">0/0</span>
+        <button id="pdf-prev-match" onclick="jumpMatch(-1)" class="hidden px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">▲</button>
+        <button id="pdf-next-match" onclick="jumpMatch(1)" class="hidden px-1.5 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">▼</button>
+      </div>
 
-      <!-- Footer Modal -->
-      <div class="px-5 py-3 bg-matte-950 border-t border-matte-700 flex justify-end">
-        <button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-matte-800 hover:bg-matte-700 text-sm font-semibold text-white transition">
-          Cerrar
-        </button>
+      <!-- Rotar y abrir en Drive -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="rotatePDF()" title="Rotar 90°" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">🔄</button>
+        <a id="pdf-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium">↗</a>
+      </div>
+    </div>
+
+    <!-- Área Central del Plano -->
+    <div id="pdf-viewport" class="relative flex-1 w-full h-full flex items-center justify-center overflow-hidden bg-[#05070c]">
+      <div id="pdf-loading" class="text-center space-y-2 p-6">
+        <div class="text-3xl animate-spin">⚙️</div>
+        <p id="pdf-loading-txt" class="text-xs text-slate-400">Cargando plano...</p>
+      </div>
+      <div id="pdf-canvas-wrap" class="relative hidden shadow-2xl origin-center will-change-transform">
+        <canvas id="pdf-canvas" class="bg-white rounded block"></canvas>
+        <div id="pdf-highlight-layer" class="absolute inset-0 pointer-events-none"></div>
+      </div>
+    </div>
+
+    <!-- Barra inferior con slider rápido de páginas -->
+    <div class="px-3 py-2 bg-slate-900/95 border-t border-slate-800 flex items-center gap-2 shrink-0 z-20">
+      <button onclick="changePDFPage(-1)" title="Página anterior" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">◀</button>
+      
+      <div class="flex-1 flex items-center gap-2 min-w-0">
+        <input id="pdf-page-slider" type="range" min="1" max="1" value="1"
+          oninput="onPageSliderInput(this.value)"
+          onchange="onPageSliderCommit(this.value)"
+          class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-500">
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <input id="pdf-page-input" type="number" min="1" max="1" value="1"
+          onchange="jumpToPageInput(this.value)"
+          onkeydown="if(event.key==='Enter'){this.blur();jumpToPageInput(this.value);}"
+          class="mono w-12 text-center bg-slate-950 border border-slate-700 rounded-lg py-1 px-1 text-xs text-amber-400 font-bold focus:outline-none focus:border-amber-500">
+        <span id="pdf-total-pages" class="mono text-xs text-slate-400">/ 1</span>
+      </div>
+
+      <button id="pdf-reset-zoom-btn" onclick="resetPDFTransform()" class="hidden px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 mono text-[10px] font-bold shrink-0">100%</button>
+      <button onclick="changePDFPage(1)" title="Página siguiente" class="px-2.5 py-1.5 rounded-lg bg-slate-800 active:bg-slate-700 text-slate-200 text-xs font-bold shrink-0">▶</button>
+    </div>
+
+    <div id="pdf-swipe-badge" class="fixed bottom-16 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-slate-900/95 border border-amber-500/40 text-amber-300 mono text-xs font-bold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 z-30">
+      Página 1 / 1
+    </div>
+  </div>
+
+  <!-- Modal Visor Excel Nativo -->
+  <div id="excel-modal" class="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 hidden flex-col p-2 sm:p-5">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-5xl w-full mx-auto flex-1 flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg">📊</span>
+          <div class="min-w-0">
+            <h3 id="excel-title" class="font-bold text-white text-sm truncate">Archivo Excel</h3>
+            <p id="excel-subtitle" class="text-[11px] text-slate-400 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <a id="excel-external-link" href="#" target="_blank" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">Drive ↗</a>
+          <button onclick="closeModal('excel-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+
+      <div id="excel-toolbar" class="px-3.5 py-2.5 bg-slate-900/90 border-b border-slate-800 hidden flex-wrap items-center gap-2 shrink-0">
+        <div class="relative flex-1 min-w-[180px]">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+          <input id="excel-search" type="text" oninput="renderExcelTable()" placeholder="Buscar código, repuesto, máquina, valor..." class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <select id="excel-sheet-select" onchange="renderExcelTable()" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 max-w-[170px]"></select>
+        <span id="excel-count-badge" class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0 filas</span>
+      </div>
+
+      <div id="excel-body" class="flex-1 overflow-auto bg-[#060911] p-2 sm:p-3"></div>
+    </div>
+  </div>
+
+  <!-- Modal Etiqueta QR Individual -->
+  <div id="qr-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Etiqueta QR Permanente</span>
+        <button onclick="closeModal('qr-modal')" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <div class="bg-white rounded-xl p-4 inline-block mx-auto shadow-inner">
+        <div id="qr-single-box" class="flex justify-center"></div>
+      </div>
+      <div>
+        <h4 id="qr-plan-name" class="font-bold text-white text-sm"></h4>
+        <p id="qr-plan-section" class="text-xs text-slate-400 mt-0.5"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button onclick="downloadSingleQR()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold">⬇️ Descargar PNG</button>
+        <button onclick="printSingleQR()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold">🖨️ Imprimir</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast de copiado -->
-  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-lg bg-matte-850 border border-orange-500/60 text-white text-xs font-mono font-semibold shadow-2xl flex items-center gap-2">
-    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-    <span id="toastText">Copiado al portapapeles</span>
+  <!-- Modal Impresión por Lotes -->
+  <div id="batch-modal" class="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 hidden flex-col p-3 sm:p-6">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-4xl w-full mx-auto flex-1 flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          <h3 class="font-bold text-white text-sm shrink-0">🖨️ Hoja QR</h3>
+          <div class="min-w-0 flex-1 max-w-xs sm:max-w-sm">
+            <select id="batch-folder-select" onchange="renderBatchQRCards()" class="safe-select bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-amber-300 font-semibold focus:outline-none focus:border-amber-500">
+            </select>
+          </div>
+          <span id="batch-count-badge" class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 shrink-0">0 QRs</span>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="window.print()" class="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Imprimir Hoja</button>
+          <button onclick="closeModal('batch-modal')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">✕</button>
+        </div>
+      </div>
+      <div class="flex-1 overflow-auto p-4 bg-slate-950">
+        <div id="print-area" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner de Nueva Versión Disponible -->
+  <div id="update-banner" class="fixed bottom-4 left-4 right-4 z-50 max-w-md mx-auto px-4 py-3 rounded-2xl bg-slate-900/95 border border-amber-500/60 shadow-2xl hidden items-center justify-between gap-3">
+    <div class="min-w-0">
+      <div class="text-xs font-extrabold text-amber-300">🆕 Nueva versión <span id="new-ver-label"></span></div>
+      <div class="text-[11px] text-slate-400 truncate">Toca para actualizar sin perder tus datos</div>
+    </div>
+    <button onclick="applyAppUpdate()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shrink-0 shadow-lg">
+      Actualizar
+    </button>
+  </div>
+
+  <!-- Toast Flotante -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 shadow-2xl hidden"></div>
+
+  <!-- Modal Easter Egg Desarrollador -->
+  <div id="dev-easter-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeModal('dev-easter-modal')">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-2xl max-w-xs w-full p-6 text-center space-y-3 shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 text-2xl mx-auto">⚡</div>
+      <div class="space-y-1">
+        <p class="text-[10px] font-bold uppercase tracking-widest text-amber-400">Créditos del Sistema</p>
+        <h4 class="font-extrabold text-white text-base leading-snug">App desarrollada por<br>Ivan Zuñiga</h4>
+        <p class="text-xs font-semibold text-slate-300">Especialista Eléctrico</p>
+      </div>
+      <button onclick="closeModal('dev-easter-modal')" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition">Cerrar</button>
+    </div>
   </div>
 
   <script>
-    // =========================================================================
-    // CONEXIÓN DIRECTA A GOOGLE DRIVE (Apps Script Web App)
-    // =========================================================================
-    const DRIVE_API_URL = "https://script.google.com/macros/s/AKfycbz9kgO0ZBGsxgfQdd1-XyH9FdS_TRPW8H1BQs7aMWfAXEUzB75tecP2x9jbxuv-YwM/exec";
-    let drivePlanos = [];
+    const APP_VERSION = '1.3.5';
+    if (document.getElementById('app-ver-badge')) {
+      document.getElementById('app-ver-badge').textContent = 'v' + APP_VERSION;
+    }
 
-    // =========================================================================
-    // CATÁLOGO MAESTRO SAP (se cruza automáticamente al detectar TAGs con IA)
-    // =========================================================================
-    const SAP_CATALOG = {
-      "KA3S":   [{ sam: "SAM8317P05241", ubic: "ALT-P11-F1", sap: "79046", stock: 2, desc: "SAM8317P05241-MODULO/SICK/UE410-MM4", folio: "30.C3 (Pág. nom. 108)" }],
-      "KA10S":  [
-        { sam: "SAM8365P00522", ubic: "P1-B10", sap: "72023", stock: 2, desc: "RELE-SAM8365P00522", folio: "31.D2 (Pág. nom. 108)" },
-        { sam: "SAM8365P00522 / SAM8365P00528", ubic: "P2-G6", sap: "72024", stock: 3, desc: "SAM8365P00522-SAM8365P00528", folio: "31.D2 / 88.E4 (Pág. nom. 108)" }
-      ],
-      "KA1S":   [{ sam: "SAM8365P00528", ubic: "P2-G6", sap: "72024", stock: 3, desc: "SAM8365P00522-SAM8365P00528", folio: "88.E4 (Pág. nom. 108)" }],
-      "KA11S":  [{ sam: "SAM8350P00318", ubic: "P1-B6", sap: "72022", stock: 2, desc: "RELE-SAM8350P00318", folio: "31.E6 (Pág. nom. 108)" }],
-      "DA36":   [{ sam: "SAM8346P02464", ubic: "P1-D2", sap: "84001", stock: 1, desc: "MODULO-120V-SM322-SAM8346P02464-BOBST", folio: "49.B2 (Pág. nom. 107)" }],
-      "DA32":   [{ sam: "SAM8346P02464", ubic: "P1-D2", sap: "84001", stock: 1, desc: "MODULO-120V-SM322-SAM8346P02464-BOBST", folio: "49.B2 (Pág. nom. 107)" }],
-      "DE5":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "DE390":  [{ sam: "SAM8346P02674", ubic: "P1-D2", sap: "83998", stock: 1, desc: "MODULO-ANALOG-ET200S-SAM8346P02674-BOBST", folio: "54.B5 (Pág. nom. 107)" }],
-      "DE2":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "DE1":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "DE0":    [{ sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }],
-      "U1T":    [{ sam: "SAM8346P00782", ubic: "ALT-P11-E1", sap: "74759", stock: 2, desc: "CODIFICADOR-SAM8346P00782", folio: "21.D4, 21.D6 (Pág. nom. 114)" }],
-      "U2T":    [{ sam: "SAM8346P00782", ubic: "ALT-P11-E1", sap: "74759", stock: 2, desc: "CODIFICADOR-SAM8346P00782", folio: "21.D4, 21.D6 (Pág. nom. 114)" }],
-      "U1L":    [{ sam: "SAM8346P00786", ubic: "P2-G8", sap: "77027", stock: 1, desc: "CODIFICADOR-SAM8346P00786-BOBST", folio: "48.B2 (Pág. nom. 114)" }],
-      "BQ1L":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "BQ1M":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "BQ7F":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "BQ2L":   [{ sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }],
-      "B10KER": [{ sam: "SAM8317P05234", ubic: "P9-C5", sap: "88281", stock: 1, desc: "SAM8317P05234-SICK-M4000-BOBST.", folio: "30.B6 (Pág. nom. 105)" }]
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxkWIfDrqlC1jmWubarSD5HP1Xuc9pwV5xiEjIc4MZla3CzyzhD-oKOTQofWiKkVxKeJg/exec';
+    const STORAGE_KEY = 'planos_qr_state_v5';
+
+    let state = {
+      items: [],
+      lastSync: null
     };
 
-    // =========================================================================
-    // HOTSPOTS CON COORDENADAS PORCENTUALES EXACTAS (%) SOBRE LOS TAGS
-    // =========================================================================
-    const HOTSPOTS = {
-      page6: [
-        {
-          tag: "KA3S",
-          left: 10.6, top: 35.3, width: 6.1, height: 3.9,
-          items: [
-            { sam: "SAM8317P05241", ubic: "ALT-P11-F1", sap: "79046", stock: 2, desc: "SAM8317P05241-MODULO/SICK/UE410-MM4", folio: "30.C3 (Pág. nom. 108)" }
-          ]
-        },
-        {
-          tag: "KA10S",
-          left: 10.6, top: 39.7, width: 6.1, height: 4.0,
-          items: [
-            { sam: "SAM8365P00522", ubic: "P1-B10", sap: "72023", stock: 2, desc: "RELE-SAM8365P00522", folio: "31.D2 (Pág. nom. 108)" },
-            { sam: "SAM8365P00522 / SAM8365P00528", ubic: "P2-G6", sap: "72024", stock: 3, desc: "SAM8365P00522-SAM8365P00528", folio: "31.D2 / 88.E4 (Pág. nom. 108)" }
-          ]
-        },
-        {
-          tag: "KA1S",
-          left: 10.6, top: 44.2, width: 6.1, height: 3.7,
-          items: [
-            { sam: "SAM8365P00528", ubic: "P2-G6", sap: "72024", stock: 3, desc: "SAM8365P00522-SAM8365P00528", folio: "88.E4 (Pág. nom. 108)" }
-          ]
-        },
-        {
-          tag: "KA11S",
-          left: 10.6, top: 48.3, width: 6.1, height: 3.7,
-          items: [
-            { sam: "SAM8350P00318", ubic: "P1-B6", sap: "72022", stock: 2, desc: "RELE-SAM8350P00318", folio: "31.E6 (Pág. nom. 108)" }
-          ]
-        },
-        {
-          tag: "DA36",
-          left: 19.8, top: 44.6, width: 6.3, height: 3.6,
-          items: [
-            { sam: "SAM8346P02464", ubic: "P1-D2", sap: "84001", stock: 1, desc: "MODULO-120V-SM322-SAM8346P02464-BOBST", folio: "49.B2 (Pág. nom. 107)" }
-          ]
-        },
-        {
-          tag: "DA32",
-          left: 19.8, top: 48.6, width: 6.3, height: 3.6,
-          items: [
-            { sam: "SAM8346P02464", ubic: "P1-D2", sap: "84001", stock: 1, desc: "MODULO-120V-SM322-SAM8346P02464-BOBST", folio: "49.B2 (Pág. nom. 107)" }
-          ]
-        },
-        {
-          tag: "DE5",
-          left: 29.6, top: 31.0, width: 7.3, height: 2.8,
-          items: [
-            { sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }
-          ]
-        },
-        {
-          tag: "DE390",
-          left: 29.6, top: 34.1, width: 7.3, height: 2.8,
-          items: [
-            { sam: "SAM8346P02674", ubic: "P1-D2", sap: "83998", stock: 1, desc: "MODULO-ANALOG-ET200S-SAM8346P02674-BOBST", folio: "54.B5 (Pág. nom. 107)" }
-          ]
-        },
-        {
-          tag: "DE2",
-          left: 29.6, top: 37.2, width: 7.3, height: 2.8,
-          items: [
-            { sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }
-          ]
-        },
-        {
-          tag: "DE1",
-          left: 29.6, top: 40.3, width: 7.3, height: 2.8,
-          items: [
-            { sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }
-          ]
-        },
-        {
-          tag: "DE0",
-          left: 29.6, top: 43.4, width: 7.3, height: 2.8,
-          items: [
-            { sam: "SAM8346P02670", ubic: "P1-D2", sap: "74752", stock: 1, desc: "MODULO-SAM8346P02670", folio: "49.C5, 49.C7 (Pág. nom. 107)" }
-          ]
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      if (saved.items && Array.isArray(saved.items)) state.items = saved.items;
+      if (saved.lastSync) state.lastSync = saved.lastSync;
+    } catch (e) {}
+
+    let typeFilter = 'all';
+    let openFolders = new Set();
+    let allExpanded = false;
+    let currentQRItem = null;
+    let deferredPrompt = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.classList.add('hidden'), 3200);
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // --- EASTER EGG OCULTO (10 TOQUES EN "TÉCNICOS") ---
+    let devTapCount = 0;
+    let devTapResetTimer = null;
+
+    function registerDevEasterEgg() {
+      devTapCount++;
+      clearTimeout(devTapResetTimer);
+      if (devTapCount >= 10) {
+        devTapCount = 0;
+        const m = document.getElementById('dev-easter-modal');
+        if (m) {
+          m.classList.remove('hidden');
+          m.classList.add('flex');
         }
-      ],
-      page10: [
-        // --- TAGS CON CRUCE SAP (8) ---
-        {
-          tag: "U1T",
-          left: 22.0, top: 18.0, width: 3.2, height: 2.2,
-          items: [
-            { sam: "SAM8346P00782", ubic: "ALT-P11-E1", sap: "74759", stock: 2, desc: "CODIFICADOR-SAM8346P00782", folio: "21.D4, 21.D6 (Pág. nom. 114)" }
-          ]
-        },
-        {
-          tag: "U2T",
-          left: 38.4, top: 18.0, width: 3.2, height: 2.2,
-          items: [
-            { sam: "SAM8346P00782", ubic: "ALT-P11-E1", sap: "74759", stock: 2, desc: "CODIFICADOR-SAM8346P00782", folio: "21.D4, 21.D6 (Pág. nom. 114)" }
-          ]
-        },
-        {
-          tag: "U1L",
-          left: 20.6, top: 53.0, width: 3.2, height: 2.2,
-          items: [
-            { sam: "SAM8346P00786", ubic: "P2-G8", sap: "77027", stock: 1, desc: "CODIFICADOR-SAM8346P00786-BOBST", folio: "48.B2 (Pág. nom. 114)" }
-          ]
-        },
-        {
-          tag: "BQ1L",
-          left: 43.4, top: 77.2, width: 3.8, height: 2.2,
-          items: [
-            { sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }
-          ]
-        },
-        {
-          tag: "BQ1M",
-          left: 48.2, top: 81.2, width: 3.8, height: 2.2,
-          items: [
-            { sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }
-          ]
-        },
-        {
-          tag: "BQ7F",
-          left: 87.2, top: 50.8, width: 3.8, height: 2.2,
-          items: [
-            { sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }
-          ]
-        },
-        {
-          tag: "BQ2L",
-          left: 85.4, top: 59.0, width: 3.8, height: 2.2,
-          items: [
-            { sam: "SAM8327P00089", ubic: "ALT-P11-I3", sap: "74771", stock: 2, desc: "DETECTOR-SAM8327P00089", folio: "37.D6, 38.C4, 41.C6 (Pág. nom. 106)" }
-          ]
-        },
-        {
-          tag: "B10KER",
-          left: 92.5, top: 57.5, width: 4.5, height: 2.4,
-          items: [
-            { sam: "SAM8317P05234", ubic: "P9-C5", sap: "88281", stock: 1, desc: "SAM8317P05234-SICK-M4000-BOBST.", folio: "30.B6 (Pág. nom. 105)" }
-          ]
-        },
-
-        // --- RESTO DE TAGS VISIBLES EN PÁG. 10 (SIN CRUCE SAP AÚN) ---
-        { tag: "AP30", left: 2.1, top: 30.0, width: 3.2, height: 2.8, items: [] },
-        { tag: "SQ3C", left: 4.4, top: 23.4, width: 3.2, height: 2.0, items: [] },
-        { tag: "AP2", left: 4.8, top: 39.2, width: 2.6, height: 2.4, items: [] },
-        { tag: "ASI9", left: 10.6, top: 16.5, width: 3.0, height: 2.0, items: [] },
-        { tag: "B1C", left: 13.0, top: 15.2, width: 2.8, height: 2.0, items: [] },
-        { tag: "SQ1R", left: 20.0, top: 16.5, width: 3.2, height: 2.0, items: [] },
-        { tag: "SQ2R", left: 20.0, top: 18.2, width: 3.2, height: 2.0, items: [] },
-        { tag: "M1T", left: 23.2, top: 16.5, width: 2.6, height: 2.0, items: [] },
-        { tag: "M1R", left: 27.6, top: 18.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "ASI10", left: 30.5, top: 16.5, width: 3.0, height: 2.0, items: [] },
-        { tag: "M2T", left: 38.4, top: 16.5, width: 2.8, height: 2.0, items: [] },
-        { tag: "B1J", left: 42.8, top: 13.2, width: 2.6, height: 2.2, items: [] },
-        { tag: "SQ6F", left: 46.2, top: 15.2, width: 3.0, height: 2.0, items: [] },
-        { tag: "ASI8", left: 51.5, top: 15.2, width: 2.8, height: 2.0, items: [] },
-        { tag: "ASI3", left: 54.4, top: 14.0, width: 2.8, height: 2.0, items: [] },
-        { tag: "ASI4", left: 54.4, top: 15.6, width: 2.8, height: 2.0, items: [] },
-        { tag: "M1L", left: 61.6, top: 14.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "M2L", left: 61.6, top: 15.6, width: 2.6, height: 2.0, items: [] },
-        { tag: "B4L", left: 63.8, top: 14.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "SQ3F", left: 65.8, top: 14.0, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ4F", left: 65.8, top: 15.6, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ2F", left: 68.4, top: 15.6, width: 3.0, height: 2.0, items: [] },
-        { tag: "B3L", left: 70.6, top: 14.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "B5L", left: 70.6, top: 15.6, width: 2.6, height: 2.0, items: [] },
-        { tag: "ASI1", left: 73.8, top: 14.0, width: 2.8, height: 2.0, items: [] },
-        { tag: "ASI2", left: 73.8, top: 15.6, width: 2.8, height: 2.0, items: [] },
-        { tag: "AP4", left: 74.0, top: 22.0, width: 3.6, height: 2.4, items: [] },
-        { tag: "B1F", left: 87.6, top: 28.4, width: 2.6, height: 2.0, items: [] },
-        { tag: "SQ5F", left: 87.6, top: 31.8, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ2L", left: 87.6, top: 36.8, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ1F", left: 87.6, top: 41.8, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ8F", left: 87.6, top: 48.2, width: 3.0, height: 2.0, items: [] },
-        { tag: "M1F", left: 87.6, top: 52.8, width: 2.6, height: 2.0, items: [] },
-        { tag: "B3M", left: 87.6, top: 54.6, width: 2.6, height: 2.0, items: [] },
-        { tag: "SQ1L", left: 84.2, top: 57.0, width: 3.0, height: 2.0, items: [] },
-        { tag: "H1C", left: 91.2, top: 52.4, width: 2.6, height: 2.0, items: [] },
-        { tag: "B12KS", left: 86.8, top: 66.5, width: 3.6, height: 2.0, items: [] },
-        { tag: "B11KS", left: 92.6, top: 67.2, width: 3.6, height: 2.0, items: [] },
-        { tag: "M1C", left: 13.6, top: 47.4, width: 2.8, height: 2.0, items: [] },
-        { tag: "M3C", left: 13.6, top: 49.0, width: 2.8, height: 2.0, items: [] },
-        { tag: "B1P", left: 17.8, top: 49.6, width: 2.6, height: 2.0, items: [] },
-        { tag: "B2P", left: 19.6, top: 51.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "M2F", left: 21.4, top: 56.0, width: 2.8, height: 2.0, items: [] },
-        { tag: "M2C", left: 22.6, top: 58.2, width: 2.8, height: 2.0, items: [] },
-        { tag: "SQ2C", left: 25.0, top: 58.6, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ1C", left: 28.0, top: 58.6, width: 3.0, height: 2.0, items: [] },
-        { tag: "AP1", left: 37.8, top: 58.6, width: 3.0, height: 2.4, items: [] },
-        { tag: "AP5", left: 49.4, top: 64.8, width: 2.8, height: 2.2, items: [] },
-        { tag: "B1L", left: 57.6, top: 63.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "M3M", left: 65.4, top: 61.8, width: 2.8, height: 2.0, items: [] },
-        { tag: "M1J", left: 69.2, top: 63.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "F1M", left: 71.2, top: 63.0, width: 2.6, height: 2.0, items: [] },
-        { tag: "M1M", left: 71.2, top: 64.6, width: 2.8, height: 2.0, items: [] },
-        { tag: "B7M", left: 74.0, top: 61.6, width: 2.6, height: 2.0, items: [] },
-        { tag: "B8M", left: 74.6, top: 65.8, width: 2.6, height: 2.0, items: [] },
-        { tag: "SQ1J", left: 57.6, top: 76.4, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ3J", left: 59.4, top: 75.6, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ2J", left: 61.2, top: 75.0, width: 3.0, height: 2.0, items: [] },
-        { tag: "SQ3L", left: 42.2, top: 81.0, width: 3.0, height: 1.8, items: [] },
-        { tag: "SQ4L", left: 42.2, top: 82.6, width: 3.0, height: 1.8, items: [] },
-        { tag: "SQ5L", left: 42.2, top: 84.2, width: 3.0, height: 1.8, items: [] }
-      ]
-    };
-
-    let currentSheet = "page10";
-    let highlightMode = false;
-    let zoomLevel = 1;
-
-    function renderHotspots(sheetKey) {
-      const containerId = sheetKey === "page6" ? "hotspotsPage6" : "hotspotsPage10";
-      const container = document.getElementById(containerId);
-      container.innerHTML = "";
-
-      HOTSPOTS[sheetKey].forEach(hs => {
-        const hasSap = hs.items && hs.items.length > 0;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = hasSap ? "hotspot" : "hotspot no-sap";
-        btn.style.left = `${hs.left}%`;
-        btn.style.top = `${hs.top}%`;
-        btn.style.width = `${hs.width}%`;
-        btn.style.height = `${hs.height}%`;
-        btn.setAttribute("aria-label", hasSap ? `Ver repuesto SAP para ${hs.tag}` : `${hs.tag} (sin cruce SAP)`);
-
-        const tip = document.createElement("span");
-        tip.className = "hs-tip";
-        tip.textContent = hs.tag;
-        btn.appendChild(tip);
-
-        btn.addEventListener("click", (e) => {
-          e.stopPropagation();
-          openModal(hs);
-        });
-
-        container.appendChild(btn);
-      });
-    }
-
-    function switchSheet(sheetKey) {
-      currentSheet = sheetKey;
-      const p6 = document.getElementById("sheetPage6");
-      const p10 = document.getElementById("sheetPage10");
-      const t6 = document.getElementById("tabPage6");
-      const t10 = document.getElementById("tabPage10");
-
-      if (sheetKey === "page6") {
-        p6.classList.remove("hidden");
-        p10.classList.add("hidden");
-        t6.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition bg-matte-800 text-white shadow";
-        t10.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-400 hover:text-white";
-      } else {
-        p6.classList.add("hidden");
-        p10.classList.remove("hidden");
-        t10.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition bg-matte-800 text-white shadow";
-        t6.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-400 hover:text-white";
-      }
-      resetZoom();
-    }
-
-    function toggleHighlight(forceState) {
-      highlightMode = typeof forceState === "boolean" ? forceState : !highlightMode;
-      const stage = document.getElementById("sheetStage");
-      const check = document.getElementById("toggleHighlightCheck");
-      if (check) check.checked = highlightMode;
-      stage.classList.toggle("show-hotspots", highlightMode);
-    }
-
-    function changeZoom(delta) {
-      zoomLevel = Math.min(2.2, Math.max(0.8, +(zoomLevel + delta).toFixed(2)));
-      applyZoom();
-    }
-
-    function resetZoom() {
-      zoomLevel = 1;
-      applyZoom();
-    }
-
-    function applyZoom() {
-      document.getElementById("sheetStage").style.transform = `scale(${zoomLevel})`;
-      document.getElementById("zoomLabel").textContent = `${Math.round(zoomLevel * 100)}%`;
-    }
-
-    function openModal(hs) {
-      document.getElementById("modalTagTitle").textContent = hs.tag;
-      const body = document.getElementById("modalBody");
-      body.innerHTML = "";
-      const badge = document.getElementById("modalStockBadge");
-
-      if (!hs.items || hs.items.length === 0) {
-        badge.textContent = "Sin cruce SAP";
-        badge.className = "px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-sky-500/15 text-sky-400 border border-sky-500/40";
-        body.innerHTML = `
-          <div class="rounded-xl border border-matte-700 bg-matte-950 p-5 text-center space-y-2">
-            <p class="text-sm font-semibold text-white">TAG <span class="font-mono text-sky-400">${hs.tag}</span> detectado en el plano</p>
-            <p class="text-xs text-slate-400 leading-relaxed">Este componente aún no tiene un registro asociado en tu planilla SAP. Puedes agregar sus datos (SAM, Material SAP, Ubicación Bodega y Stock) en el objeto <code class="font-mono text-slate-200">HOTSPOTS.page10</code>.</p>
-          </div>
-        `;
-        document.getElementById("sapModal").classList.remove("hidden");
         return;
       }
-
-      const hasStock = hs.items.some(i => i.stock > 0);
-      if (hasStock) {
-        badge.textContent = "En Stock";
-        badge.className = "px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/40";
-      } else {
-        badge.textContent = "Sin Stock";
-        badge.className = "px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/40";
-      }
-
-      hs.items.forEach((item, idx) => {
-        const card = document.createElement("div");
-        card.className = "rounded-xl border border-matte-700 bg-matte-950 p-4 space-y-3";
-        card.innerHTML = `
-          ${hs.items.length > 1 ? `<div class="text-[11px] font-mono uppercase tracking-widest text-orange-400 font-bold">Registro SAP #${idx + 1}</div>` : ""}
-          
-          <!-- Ubicación SAP destacada -->
-          <div class="flex items-center justify-between gap-3 bg-matte-900 border border-orange-500/40 rounded-lg px-3.5 py-2.5">
-            <div>
-              <div class="text-[10px] font-bold uppercase tracking-widest text-orange-400">Ubicación Bodega SAP</div>
-              <div class="text-3xl font-black font-mono text-white tracking-wider">${item.ubic}</div>
-            </div>
-            <button onclick="copyValue('${item.ubic}', 'Ubicación Bodega SAP')" class="px-3 py-2 rounded-lg bg-orange-500 hover:bg-orange-400 text-xs font-bold text-matte-950 transition shrink-0">
-              Copiar Ubicación SAP
-            </button>
-          </div>
-
-          <!-- Grid SAM / Material / Stock -->
-          <div class="grid grid-cols-3 gap-2.5">
-            <div class="col-span-2 bg-matte-900 border border-matte-700 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">N° Parte Bobst (SAM)</div>
-                <div class="font-mono text-sm font-bold text-slate-100 truncate">${item.sam}</div>
-              </div>
-              <button onclick="copyValue('${item.sam}', 'Código SAM')" class="text-slate-400 hover:text-orange-400 text-xs font-semibold shrink-0">Copiar</button>
-            </div>
-
-            <div class="bg-matte-900 border border-matte-700 rounded-lg px-3 py-2 text-center">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Stock Total</div>
-              <div class="font-mono text-2xl font-black leading-tight ${item.stock > 0 ? 'text-emerald-400' : 'text-rose-400'}">${item.stock}</div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="bg-matte-900 border border-matte-700 rounded-lg px-3 py-2 flex items-center justify-between gap-2">
-              <div>
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Material SAP</div>
-                <div class="font-mono text-sm font-bold text-white">${item.sap}</div>
-              </div>
-              <button onclick="copyValue('${item.sap}', 'Material SAP')" class="text-slate-400 hover:text-orange-400 text-xs font-semibold">Copiar</button>
-            </div>
-            <div class="bg-matte-900 border border-matte-700 rounded-lg px-3 py-2">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Folio / Esquema</div>
-              <div class="font-mono text-sm font-semibold text-slate-200">${item.folio}</div>
-            </div>
-          </div>
-
-          <div class="bg-matte-900 border border-matte-700 rounded-lg px-3 py-2">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-0.5">Texto Breve SAP</div>
-            <div class="font-mono text-xs text-slate-200 break-words">${item.desc}</div>
-          </div>
-        `;
-        body.appendChild(card);
-      });
-
-      document.getElementById("sapModal").classList.remove("hidden");
+      devTapResetTimer = setTimeout(() => {
+        devTapCount = 0;
+      }, 2500);
     }
 
-    function closeModal() {
-      document.getElementById("sapModal").classList.add("hidden");
-    }
-
-    function handleBackdropClick(e) {
-      if (e.target.id === "sapModal") closeModal();
-    }
-
-    function copyValue(val, label) {
-      const ta = document.createElement("textarea");
-      ta.value = val;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-
-      const toast = document.getElementById("toast");
-      document.getElementById("toastText").textContent = `${label} copiado: ${val}`;
-      toast.classList.remove("hidden");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2000);
-    }
-
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeModal();
-    });
-
-    // Cargar imagen real del plano desde el computador para probar al instante
-    function handleImageUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const imgId = currentSheet === "page6" ? "imgPage6" : "imgPage10";
-        const emptyId = currentSheet === "page6" ? "emptyPage6" : "emptyPage10";
-        const imgEl = document.getElementById(imgId);
-        imgEl.src = e.target.result;
-        imgEl.classList.remove("hidden");
-        document.getElementById(emptyId).classList.add("hidden");
-      };
-      reader.readAsDataURL(file);
-      event.target.value = "";
-    }
-
-    // Mostrar notificación toast reutilizable
-    function showToast(message) {
-      const toast = document.getElementById("toast");
-      document.getElementById("toastText").textContent = message;
-      toast.classList.remove("hidden");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
-    }
-
-    // Detectar todos los TAGs del plano actual automáticamente usando Gemini Vision
-    async function detectTagsWithGemini() {
-      const imgId = currentSheet === "page6" ? "imgPage6" : "imgPage10";
-      const imgEl = document.getElementById(imgId);
-
-      if (!imgEl || !imgEl.src || imgEl.classList.contains("hidden")) {
-        showToast("Primero carga una imagen real del plano (o sincroniza con Drive).");
+    // --- DETECCIÓN AUTOMÁTICA DE ACTUALIZACIONES DE LA APP ---
+    async function checkAppUpdate(manual = false) {
+      if (!navigator.onLine) {
+        if (manual) showToast('⚠️ Sin conexión a internet');
         return;
       }
-
-      const btn = document.getElementById("aiScanBtn");
-      const label = document.getElementById("aiScanLabel");
-      btn.disabled = true;
-      label.textContent = "Analizando plano...";
-
       try {
-        let dataUrl = imgEl.src;
-
-        // Si la imagen viene de Google Drive, pedimos el base64 vía nuestro Apps Script (sin CORS)
-        if (!dataUrl.startsWith("data:image/")) {
-          const idMatch = dataUrl.match(/[?&]id=([^&]+)/);
-          if (!idMatch) {
-            throw new Error("No se encontró el ID del plano de Drive.");
-          }
-          const proxyRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(idMatch[1])}`);
-          if (!proxyRes.ok) throw new Error(`Error al leer imagen desde Drive (HTTP ${proxyRes.status})`);
-          const proxyData = await proxyRes.json();
-          if (!proxyData.ok || !proxyData.dataUrl) {
-            throw new Error(proxyData.error || "Apps Script no devolvió la imagen en base64.");
-          }
-          dataUrl = proxyData.dataUrl;
-        }
-
-        const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-        if (!mimeMatch) throw new Error("Formato de imagen no compatible.");
-        const mimeType = mimeMatch[1];
-        const base64Data = mimeMatch[2];
-
-        const apiKey = "";
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-        const prompt = "Detecta TODOS los TAGs o códigos de componentes eléctricos/mecánicos visibles en este plano técnico (por ejemplo: AP30, SQ3C, AP2, ASI9, B1C, SQ1R, SQ2R, M1T, U1T, M1R, M2T, U2T, B1J, SQ6F, ASI8, M1L, M2L, B4L, SQ3F, SQ4F, SQ2F, B3L, B5L, ASI1, ASI2, AP4, B1F, SQ5F, SQ2L, SQ1F, SQ8F, BQ7F, M1F, B3M, SQ1L, BQ2L, H1C, B10KER, B12KS, B11KS, M1C, M3C, B1P, B2P, U1L, M2F, M2C, SQ2C, SQ1C, AP1, AP5, B1L, M3M, M1J, F1M, M1M, B7M, B8M, SQ1J, SQ3J, SQ2J, BQ1L, BQ1M, SQ3L, SQ4L, SQ5L). Omite los textos del cajetín inferior. Devuelve un array JSON donde cada elemento tenga 'tag' (texto exacto) y 'box_2d' con el formato [ymin, xmin, ymax, xmax] en coordenadas normalizadas de 0 a 1000.";
-
-        const payload = {
-          contents: [{
-            role: "user",
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType: mimeType, data: base64Data } }
-            ]
-          }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "ARRAY",
-              items: {
-                type: "OBJECT",
-                properties: {
-                  tag:    { type: "STRING" },
-                  box_2d: {
-                    type: "ARRAY",
-                    items: { type: "NUMBER" }
-                  }
-                },
-                required: ["tag", "box_2d"]
-              }
-            }
-          }
-        };
-
-        const response = await fetch(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) {
-          throw new Error(`Error API Gemini (${response.status})`);
-        }
-
-        const result = await response.json();
-        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) throw new Error("Gemini no devolvió TAGs.");
-
-        const detected = JSON.parse(rawText);
-        const mapped = detected
-          .filter(d => Array.isArray(d.box_2d) && d.box_2d.length === 4)
-          .map(d => {
-            const [ymin, xmin, ymax, xmax] = d.box_2d.map(Number);
-            const cleanTag = String(d.tag || "").trim().toUpperCase();
-            // Convertir de escala 0-1000 a porcentaje 0-100%
-            const left = Math.max(0, Math.min(97, xmin / 10));
-            const top = Math.max(0, Math.min(97, ymin / 10));
-            const width = Math.max(2.0, Math.min(18, (xmax - xmin) / 10));
-            const height = Math.max(1.5, Math.min(8, (ymax - ymin) / 10));
-            return {
-              tag: cleanTag,
-              left: Number(left.toFixed(1)),
-              top: Number(top.toFixed(1)),
-              width: Number(width.toFixed(1)),
-              height: Number(height.toFixed(1)),
-              items: SAP_CATALOG[cleanTag] || []
-            };
-          });
-
-        if (mapped.length === 0) {
-          throw new Error("No se pudieron convertir las coordenadas.");
-        }
-
-        HOTSPOTS[currentSheet] = mapped;
-
-        renderHotspots(currentSheet);
-        toggleHighlight(true);
-        showToast(`¡Listo! ${HOTSPOTS[currentSheet].length} TAGs detectados automáticamente.`);
-      } catch (err) {
-        console.error(err);
-        showToast("Error al escanear: " + (err.message || "intenta nuevamente"));
-      } finally {
-        btn.disabled = false;
-        label.textContent = "Detectar TAGs con IA";
-      }
-    }
-
-    // Exportar coordenadas del plano actual en JSON para guardarlas o reutilizarlas
-    function exportCurrentSheetJSON() {
-      const jsonStr = JSON.stringify(HOTSPOTS[currentSheet], null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `hotspots_${currentSheet}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(`Exportado hotspots_${currentSheet}.json`);
-    }
-
-    // Shift + clic en el plano para obtener coordenadas porcentuales exactas (ideal para agregar más planos)
-    document.getElementById("sheetStage").addEventListener("click", (e) => {
-      if (!e.shiftKey) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const leftPct = (((e.clientX - rect.left) / rect.width) * 100).toFixed(1);
-      const topPct = (((e.clientY - rect.top) / rect.height) * 100).toFixed(1);
-      const snippet = `left: ${leftPct}, top: ${topPct}, width: 6.0, height: 3.5`;
-      copyValue(snippet, "Coordenadas %");
-    });
-
-    // Inicializar hotspots
-    renderHotspots("page6");
-    renderHotspots("page10");
-
-    // Cargar planos y coordenadas automáticamente desde Google Drive
-    async function loadFromDrive() {
-      const btn = document.getElementById("syncDriveBtn");
-      const label = document.getElementById("syncDriveLabel");
-      if (btn) btn.disabled = true;
-      if (label) label.textContent = "Cargando...";
-
-      try {
-        const res = await fetch(DRIVE_API_URL);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-
-        if (!data.ok) throw new Error(data.error || "Respuesta inválida del script");
-
-        drivePlanos = Array.isArray(data.planos) ? data.planos : [];
-        const wrap = document.getElementById("driveSelectorWrap");
-        const select = document.getElementById("drivePlanSelect");
-
-        if (drivePlanos.length === 0) {
-          wrap.classList.add("hidden");
-          showToast("Drive conectado (0 imágenes aún en carpeta Planos).");
+        const probeUrl = location.pathname.endsWith('/') ? 'index.html' : location.pathname.split('/').pop() || 'index.html';
+        const res = await fetch(probeUrl + '?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const html = await res.text();
+        const match = html.match(/const\s+APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+        if (match && match[1] && match[1] !== APP_VERSION) {
+          const banner = document.getElementById('update-banner');
+          document.getElementById('new-ver-label').textContent = 'v' + match[1];
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
           return;
         }
+        if (manual) showToast('✅ Ya tienes la última versión (v' + APP_VERSION + ')');
+      } catch (e) {
+        if (manual) showToast('⚠️ No se pudo verificar actualización');
+      }
+    }
 
-        // Poblar selector dinámico de planos desde Drive (incluye ruta de subcarpeta)
-        select.innerHTML = "";
-        drivePlanos.forEach((p, idx) => {
-          const opt = document.createElement("option");
-          opt.value = idx;
-          const hsCount = Array.isArray(p.hotspots) ? p.hotspots.length : 0;
-          const folderPrefix = p.subcarpeta ? `${p.subcarpeta} / ` : "";
-          opt.textContent = `${folderPrefix}${p.nombre} (${hsCount} TAGs)`;
-          select.appendChild(opt);
+    async function applyAppUpdate() {
+      showToast('🔄 Actualizando aplicación...');
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const r of regs) await r.update();
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) await caches.delete(k);
+        }
+      } catch (e) {}
+      const url = new URL(location.href);
+      url.searchParams.set('v', Date.now());
+      location.replace(url.toString());
+    }
+
+    if (location.protocol.startsWith('http')) {
+      setTimeout(() => checkAppUpdate(false), 2500);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkAppUpdate(false);
+      });
+    }
+
+    // --- DETECCIÓN DE TIPO (EXCEL VS ELÉCTRICO VS MECÁNICO) ---
+    function detectType(item) {
+      if (item.kind === 'excel' || /\.(xlsx|xls|xlsm|ods|csv)$/i.test(item.name || '')) {
+        return 'excel';
+      }
+      const haystack = ((item.section || '') + ' ' + (item.name || '')).toLowerCase();
+      if (/el[eé]ctric|elec\b|^el[-_]|tablero|\bplc\b|potencia|variador|control/i.test(haystack)) {
+        return 'electrico';
+      }
+      return 'mecanico';
+    }
+
+    function setTypeFilter(t) {
+      typeFilter = t;
+      ['all', 'electrico', 'mecanico', 'excel'].forEach(k => {
+        const btn = document.getElementById('flt-' + k);
+        if (!btn) return;
+        if (k === t) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 shrink-0';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 text-slate-300 hover:bg-slate-700 shrink-0';
+        }
+      });
+      render();
+    }
+
+    function updateFilterDropdowns() {
+      const areaSel = document.getElementById('area-filter');
+      if (!areaSel) return;
+      const prevArea = areaSel.value;
+
+      const areas = [...new Set(state.items.map(it => (it.section || 'General').split(' / ')[0].trim()))].sort();
+      areaSel.innerHTML = '<option value="all">🏭 Todas las áreas</option>' +
+        areas.map(a => `<option value="${a}">${a}</option>`).join('');
+      if (areas.includes(prevArea)) areaSel.value = prevArea;
+    }
+
+    function onAreaChange() {
+      render();
+    }
+
+    function getFilteredItems() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const areaVal = document.getElementById('area-filter').value;
+
+      document.getElementById('clear-search').classList.toggle('hidden', !q);
+
+      return state.items.filter(it => {
+        const t = detectType(it);
+        if (typeFilter !== 'all' && t !== typeFilter) return false;
+        const rootArea = (it.section || 'General').split(' / ')[0].trim();
+        if (areaVal !== 'all' && rootArea !== areaVal) return false;
+        if (q) {
+          const blob = `${it.name} ${it.section} ${t}`.toLowerCase();
+          if (!blob.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function toggleFolder(sec) {
+      if (openFolders.has(sec)) openFolders.delete(sec);
+      else openFolders.add(sec);
+      render();
+    }
+
+    function toggleAllFolders() {
+      const filtered = getFilteredItems();
+      const allPaths = new Set();
+      filtered.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let acc = '';
+        parts.forEach(p => {
+          acc = acc ? `${acc} / ${p}` : p;
+          allPaths.add(acc);
         });
-        wrap.classList.remove("hidden");
-        // Mostrar automáticamente el primer plano encontrado en Drive
-        selectDriveSheet(0);
-        showToast(`¡Drive sincronizado! ${drivePlanos.length} plano(s) encontrados.`);
-      } catch (err) {
-        console.error("Error Drive:", err);
-        showToast("No se pudo leer Drive: " + (err.message || "revisa permisos"));
-      } finally {
-        if (btn) btn.disabled = false;
-        if (label) label.textContent = "Sincronizar Drive";
-      }
-    }
+      });
 
-    // Mostrar un plano específico traído desde Google Drive
-    function selectDriveSheet(indexStr) {
-      const plano = drivePlanos[Number(indexStr)];
-      if (!plano) return;
-
-      // Usar el contenedor principal de Página 10 para mostrar cualquier plano de Drive
-      switchSheet("page10");
-      const imgEl = document.getElementById("imgPage10");
-      const emptyEl = document.getElementById("emptyPage10");
-      // Usar endpoint thumbnail de alta resolución para evitar bloqueo de <img> en Drive
-      imgEl.src = plano.id ? `https://drive.google.com/thumbnail?id=${plano.id}&sz=w2000` : plano.url;
-      imgEl.classList.remove("hidden");
-      emptyEl.classList.add("hidden");
-
-      // Si el plano ya tiene coordenadas JSON en Drive, cruzarlas con SAP_CATALOG
-      if (Array.isArray(plano.hotspots) && plano.hotspots.length > 0) {
-        HOTSPOTS.page10 = plano.hotspots.map(h => ({
-          ...h,
-          items: (h.items && h.items.length > 0) ? h.items : (SAP_CATALOG[String(h.tag || "").toUpperCase()] || [])
-        }));
+      if (allExpanded) {
+        openFolders.clear();
+        allExpanded = false;
       } else {
-        HOTSPOTS.page10 = [];
-        showToast(`"${plano.nombre}" aún no tiene JSON en Coordenadas.`);
+        allPaths.forEach(p => openFolders.add(p));
+        allExpanded = true;
       }
-
-      renderHotspots("page10");
+      render();
     }
 
-    // Intentar sincronizar automáticamente al abrir la app
-    window.addEventListener("load", () => {
-      loadFromDrive();
+    function buildFolderTree(items) {
+      const root = { name: 'root', path: '', children: {}, files: [], totalCount: 0 };
+      items.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let node = root;
+        node.totalCount++;
+        parts.forEach(part => {
+          const nextPath = node.path ? `${node.path} / ${part}` : part;
+          if (!node.children[part]) {
+            node.children[part] = { name: part, path: nextPath, children: {}, files: [], totalCount: 0 };
+          }
+          node = node.children[part];
+          node.totalCount++;
+        });
+        node.files.push(it);
+      });
+      return root;
+    }
+
+    function renderTreeNode(node, depth, forceOpen) {
+      const childKeys = Object.keys(node.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const files = [...node.files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const isOpen = forceOpen || openFolders.has(node.path);
+      const safePath = node.path.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const isRootLevel = depth === 0;
+
+      const wrapperClass = isRootLevel
+        ? 'card-glow rounded-2xl overflow-hidden w-full'
+        : 'border-l-2 border-slate-800/90 ml-2.5 sm:ml-4 pl-2.5 sm:pl-3 mt-1.5';
+
+      const headerBtnClass = isRootLevel
+        ? 'w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-800/40 transition'
+        : 'w-full px-3 py-2.5 rounded-xl bg-slate-900/65 hover:bg-slate-800/75 border border-slate-800/80 flex items-center justify-between gap-2 text-left transition';
+
+      let childrenHtml = '';
+      if (isOpen) {
+        const subFoldersHtml = childKeys.map(k => renderTreeNode(node.children[k], depth + 1, forceOpen)).join('');
+        const filesHtml = files.map(it => {
+          const t = detectType(it);
+          const isExcel = t === 'excel';
+          const badge = isExcel
+            ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">📊 EXCEL</span>'
+            : (t === 'electrico'
+              ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30 shrink-0">⚡ ELÉCTRICO</span>'
+              : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 shrink-0">⚙️ MECÁNICO</span>');
+
+          const cleanName = it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+          const openAction = isExcel
+            ? `<button onclick="openExcel('${it.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition">📊 Ver Tabla</button>`
+            : `<button onclick="openPDF('${it.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold transition">👁️ Ver Plano</button>`;
+
+          return `
+            <div class="bg-slate-950/85 border border-slate-800/90 rounded-xl p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-1.5">
+              <div class="flex items-start sm:items-center gap-2 min-w-0">
+                ${badge}
+                <div class="min-w-0">
+                  <div class="font-bold text-xs sm:text-sm text-slate-100 truncate">${isExcel ? '📗' : '📄'} ${cleanName}</div>
+                  <div class="text-[10px] text-slate-500">Actualizado: ${it.updated || '—'}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                ${openAction}
+                <button onclick="openSingleQR('${it.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+                  📱 QR
+                </button>
+              </div>
+            </div>`;
+        }).join('');
+
+        childrenHtml = isRootLevel
+          ? `<div class="px-3 pb-3.5 pt-1.5 border-t border-slate-800/70 bg-slate-950/35">${subFoldersHtml}${filesHtml}</div>`
+          : `<div class="pt-0.5">${subFoldersHtml}${filesHtml}</div>`;
+      }
+
+      return `
+        <div class="${wrapperClass}">
+          <button onclick="toggleFolder('${safePath}')" class="${headerBtnClass}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="${isRootLevel ? 'text-amber-400 text-lg' : 'text-amber-300/90 text-base'} shrink-0">${isOpen ? '📂' : '📁'}</span>
+              <span class="${isRootLevel ? 'font-extrabold text-sm sm:text-base text-white' : 'font-bold text-xs sm:text-sm text-slate-100'} truncate">${node.name}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="mono text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${node.totalCount}</span>
+              <span class="text-slate-400 text-xs transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}">▼</span>
+            </div>
+          </button>
+          ${childrenHtml}
+        </div>`;
+    }
+
+    function render() {
+      const container = document.getElementById('plans-container');
+      const filtered = getFilteredItems();
+      const q = document.getElementById('search-input').value.trim();
+
+      document.getElementById('counter-label').textContent = `${filtered.length} archivo${filtered.length === 1 ? '' : 's'}`;
+      document.getElementById('toggle-folders-btn').textContent = allExpanded ? '📁 Contraer todas' : '📂 Expandir todas';
+
+      if (state.lastSync) {
+        document.getElementById('sync-status').textContent = `${state.items.length} archivos • Sync ${state.lastSync}`;
+      }
+
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="card-glow rounded-2xl p-8 text-center space-y-2">
+            <div class="text-3xl">📭</div>
+            <p class="text-sm font-bold text-slate-200">No se encontraron archivos</p>
+            <p class="text-xs text-slate-400">${state.items.length ? 'Prueba limpiar los filtros o cambiar la búsqueda.' : 'Desliza hacia abajo para sincronizar con Google Drive.'}</p>
+          </div>`;
+        return;
+      }
+
+      const tree = buildFolderTree(filtered);
+      const rootKeys = Object.keys(tree.children).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const forceOpen = Boolean(q);
+      container.innerHTML = rootKeys.map(k => renderTreeNode(tree.children[k], 0, forceOpen)).join('');
+    }
+
+    // --- CONEXIÓN CON GOOGLE APPS SCRIPT ---
+    function fetchAppsScriptJSONP(params = {}, timeoutMs = 45000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'gs_cb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        const script = document.createElement('script');
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Tiempo de espera agotado al conectar con Google Drive'));
+        }, timeoutMs);
+
+        function cleanup() {
+          clearTimeout(timer);
+          delete window[cbName];
+          script.remove();
+        }
+
+        window[cbName] = (data) => {
+          cleanup();
+          resolve(data);
+        };
+
+        const url = new URL(SCRIPT_URL);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        url.searchParams.set('callback', cbName);
+
+        script.src = url.toString();
+        script.onerror = () => {
+          cleanup();
+          reject(new Error('No se pudo conectar con Google Apps Script'));
+        };
+        document.head.appendChild(script);
+      });
+    }
+
+    async function fetchAppsScript(params = {}, timeoutMs = 45000) {
+      try {
+        return await fetchAppsScriptJSONP(params, timeoutMs);
+      } catch (jsonpErr) {
+        const url = new URL(SCRIPT_URL);
+        Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), timeoutMs);
+        try {
+          const res = await fetch(url.toString(), { redirect: 'follow', signal: ctrl.signal });
+          clearTimeout(t);
+          const txt = await res.text();
+          return JSON.parse(txt);
+        } catch (fetchErr) {
+          clearTimeout(t);
+          throw jsonpErr;
+        }
+      }
+    }
+
+    async function syncDrive(silent = false) {
+      document.getElementById('sync-status').textContent = 'Sincronizando con Google Drive...';
+      try {
+        const data = await fetchAppsScript({}, 30000);
+        if (data.error) throw new Error(data.error);
+
+        state.items = data.items || [];
+        state.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        saveState();
+        updateFilterDropdowns();
+        render();
+        if (!silent) showToast(`✅ ${state.items.length} archivos actualizados`);
+      } catch (err) {
+        document.getElementById('sync-status').textContent = state.items.length
+          ? `Modo sin conexión • ${state.items.length} archivos`
+          : 'Sin conexión a Drive';
+        if (!silent) showToast('❌ ' + err.message);
+      }
+    }
+
+    // --- PULL-TO-REFRESH ---
+    (function initPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const ind = document.getElementById('ptr-indicator');
+      const txt = document.getElementById('ptr-text');
+      const ico = document.getElementById('ptr-icon');
+
+      window.addEventListener('touchstart', (e) => {
+        if (!document.getElementById('pdf-modal').classList.contains('hidden')) return;
+        if (!document.getElementById('excel-modal').classList.contains('hidden')) return;
+        if (window.scrollY <= 2 && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (!pulling) return;
+        const dy = e.touches[0].clientY - startY;
+        if (dy > 15 && window.scrollY <= 2) {
+          const offset = Math.min(dy * 0.45, 75);
+          ind.style.transform = `translateY(${offset - 45}px)`;
+          if (dy > 95) {
+            ico.textContent = '🔄';
+            txt.textContent = 'Suelta para actualizar';
+          } else {
+            ico.textContent = '⬇️';
+            txt.textContent = 'Desliza para actualizar';
+          }
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const dy = e.changedTouches[0].clientY - startY;
+        ind.style.transform = 'translateY(-100%)';
+        if (dy > 95 && window.scrollY <= 2) {
+          checkAppUpdate(false);
+          syncDrive(false);
+        }
+      }, { passive: true });
+    })();
+
+    // --- ETIQUETAS QR PERMANENTES ---
+    function getPlanPermanentUrl(item) {
+      return item.viewUrl || item.url;
+    }
+
+    function openSingleQR(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+      currentQRItem = item;
+      document.getElementById('qr-plan-name').textContent = item.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '');
+      document.getElementById('qr-plan-section').textContent = item.section;
+
+      const box = document.getElementById('qr-single-box');
+      box.innerHTML = '';
+      new QRCode(box, {
+        text: getPlanPermanentUrl(item),
+        width: 190,
+        height: 190,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      const m = document.getElementById('qr-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function downloadSingleQR() {
+      const canvas = document.querySelector('#qr-single-box canvas');
+      if (!canvas || !currentQRItem) return;
+      const a = document.createElement('a');
+      a.download = `QR_${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    }
+
+    function printSingleQR() {
+      if (!currentQRItem) return;
+      const sel = document.getElementById('batch-folder-select');
+      if (sel) sel.innerHTML = `<option value="single">📄 ${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</option>`;
+      document.getElementById('batch-count-badge').textContent = '1 QR';
+
+      const area = document.getElementById('print-area');
+      area.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'border-2 border-black p-4 rounded-xl text-center bg-white text-black max-w-xs mx-auto';
+      const qDiv = document.createElement('div');
+      qDiv.className = 'flex justify-center mb-2';
+      card.appendChild(qDiv);
+      new QRCode(qDiv, { text: getPlanPermanentUrl(currentQRItem), width: 170, height: 170 });
+      card.innerHTML += `<div class="font-bold text-sm mt-2">${currentQRItem.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</div><div class="text-xs text-gray-600">${currentQRItem.section}</div>`;
+      area.appendChild(card);
+      closeModal('qr-modal');
+      const bm = document.getElementById('batch-modal');
+      bm.classList.remove('hidden');
+      bm.classList.add('flex');
+      setTimeout(() => window.print(), 300);
+    }
+
+    function openBatchPrintModal() {
+      if (!state.items.length) {
+        showToast('No hay archivos cargados para generar QR');
+        return;
+      }
+
+      const folderPaths = new Set();
+      state.items.forEach(it => {
+        const parts = (it.section || 'General').split(' / ').map(s => s.trim()).filter(Boolean);
+        let acc = '';
+        parts.forEach(p => {
+          acc = acc ? `${acc} / ${p}` : p;
+          folderPaths.add(acc);
+        });
+      });
+
+      const sortedPaths = [...folderPaths].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const sel = document.getElementById('batch-folder-select');
+      const activeArea = document.getElementById('area-filter').value;
+
+      sel.innerHTML =
+        `<option value="__filtered__">🔍 Filtro actual (${getFilteredItems().length})</option>` +
+        sortedPaths.map(p => {
+          const cnt = state.items.filter(it => (it.section || 'General') === p || (it.section || 'General').startsWith(p + ' / ')).length;
+          return `<option value="${p}">📁 ${p} (${cnt})</option>`;
+        }).join('');
+
+      if (activeArea !== 'all' && sortedPaths.includes(activeArea)) {
+        sel.value = activeArea;
+      } else if (sortedPaths.length) {
+        sel.value = sortedPaths[0];
+      }
+
+      renderBatchQRCards();
+      const bm = document.getElementById('batch-modal');
+      bm.classList.remove('hidden');
+      bm.classList.add('flex');
+    }
+
+    function renderBatchQRCards() {
+      const selVal = document.getElementById('batch-folder-select').value;
+      const items = selVal === '__filtered__'
+        ? getFilteredItems()
+        : state.items.filter(it => {
+            const sec = it.section || 'General';
+            return sec === selVal || sec.startsWith(selVal + ' / ');
+          });
+
+      document.getElementById('batch-count-badge').textContent = `${items.length} QR${items.length === 1 ? '' : 's'}`;
+      const area = document.getElementById('print-area');
+      area.innerHTML = '';
+
+      if (!items.length) {
+        area.innerHTML = `<div class="col-span-full text-center text-slate-400 text-xs py-8">No hay archivos en esta selección.</div>`;
+        return;
+      }
+
+      items.forEach(it => {
+        const card = document.createElement('div');
+        card.className = 'border border-slate-700 bg-white text-black p-3 rounded-xl text-center flex flex-col items-center justify-between';
+        const qDiv = document.createElement('div');
+        qDiv.className = 'mb-2';
+        card.appendChild(qDiv);
+        new QRCode(qDiv, { text: getPlanPermanentUrl(it), width: 115, height: 115, correctLevel: QRCode.CorrectLevel.L });
+        const meta = document.createElement('div');
+        meta.innerHTML = `<div class="font-bold text-[11px] leading-tight line-clamp-2">${it.name.replace(/\.(pdf|xlsx|xls|xlsm|ods|csv)$/i, '')}</div><div class="text-[9px] text-gray-600 mt-0.5 truncate max-w-[130px]">${it.section}</div>`;
+        card.appendChild(meta);
+        area.appendChild(card);
+      });
+    }
+
+    // --- VISOR EXCEL NATIVO CON BUSCADOR Y SELECTOR DE HOJAS ---
+    let currentExcelSheets = {};
+
+    async function openExcel(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('excel-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('excel-title').textContent = item.name.replace(/\.(xlsx|xls|xlsm|ods|csv)$/i, '');
+      document.getElementById('excel-subtitle').textContent = `${item.section} • Descargando hoja de cálculo...`;
+      document.getElementById('excel-external-link').href = getPlanPermanentUrl(item);
+      document.getElementById('excel-toolbar').classList.add('hidden');
+      document.getElementById('excel-toolbar').classList.remove('flex');
+      document.getElementById('excel-search').value = '';
+      document.getElementById('excel-body').innerHTML = `
+        <div class="text-center py-12 space-y-2">
+          <div class="text-3xl animate-spin">⚙️</div>
+          <p class="text-xs text-slate-400">Cargando tabla Excel...</p>
+        </div>`;
+
+      try {
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
+        if (res.error || !res.data) throw new Error(res.error || 'No se pudo leer el archivo Excel');
+
+        const binary = atob(res.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const wb = XLSX.read(bytes, { type: 'array' });
+        const sheets = {};
+        wb.SheetNames.forEach(name => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+          sheets[name] = rows.filter(r => r.some(cell => String(cell).trim() !== ''));
+        });
+
+        currentExcelSheets = sheets;
+        const sheetNames = Object.keys(sheets);
+        if (!sheetNames.length) throw new Error('El archivo Excel no contiene filas con datos');
+
+        document.getElementById('excel-subtitle').textContent = `${item.section} • ${sheetNames.length} hoja${sheetNames.length === 1 ? '' : 's'}`;
+        const sel = document.getElementById('excel-sheet-select');
+        sel.innerHTML = sheetNames.map(s => `<option value="${s.replace(/"/g, '&quot;')}">${s}</option>`).join('');
+
+        const tb = document.getElementById('excel-toolbar');
+        tb.classList.remove('hidden');
+        tb.classList.add('flex');
+        renderExcelTable();
+      } catch (err) {
+        document.getElementById('excel-subtitle').textContent = item.section;
+        document.getElementById('excel-body').innerHTML = `
+          <div class="text-center py-10 space-y-3">
+            <div class="text-3xl">⚠️</div>
+            <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
+            <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>
+          </div>`;
+      }
+    }
+
+    function renderExcelTable() {
+      const sheetName = document.getElementById('excel-sheet-select').value;
+      const rows = currentExcelSheets[sheetName] || [];
+      const q = (document.getElementById('excel-search').value || '').trim().toLowerCase();
+      const body = document.getElementById('excel-body');
+
+      if (!rows.length) {
+        body.innerHTML = '<div class="text-center text-xs text-slate-500 py-8">Hoja sin datos.</div>';
+        return;
+      }
+
+      const headers = rows[0];
+      const dataRows = rows.slice(1).filter(r => {
+        if (!q) return true;
+        return r.some(cell => String(cell).toLowerCase().includes(q));
+      });
+
+      document.getElementById('excel-count-badge').textContent = `${dataRows.length} fila${dataRows.length === 1 ? '' : 's'}`;
+      const maxShow = 400;
+      const visible = dataRows.slice(0, maxShow);
+
+      const thHtml = headers.map(h => `<th class="px-3 py-2 text-left text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 bg-slate-900 border-b border-slate-800 whitespace-nowrap sticky top-0">${String(h || '—')}</th>`).join('');
+      const trHtml = visible.map(r => {
+        const tds = headers.map((_, idx) => `<td class="px-3 py-2 text-xs text-slate-200 border-b border-slate-800/60 whitespace-nowrap">${String(r[idx] ?? '')}</td>`).join('');
+        return `<tr class="hover:bg-slate-800/40">${tds}</tr>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+          <table class="min-w-full border-collapse">
+            <thead><tr>${thHtml}</tr></thead>
+            <tbody>${trHtml || `<tr><td colspan="${headers.length}" class="text-center text-xs text-slate-500 py-6">Sin coincidencias para "${q}"</td></tr>`}</tbody>
+          </table>
+        </div>
+        ${dataRows.length > maxShow ? `<p class="text-[11px] text-slate-500 text-center mt-2">Mostrando las primeras ${maxShow} de ${dataRows.length} filas. Usa el buscador para filtrar exacto.</p>` : ''}`;
+    }
+
+    // --- VISOR PDF PANTALLA COMPLETA NATIVA CON RENDER VECTORIAL HD ---
+    let pdfState = {
+      doc: null,
+      pageNum: 1,
+      scale: 1,
+      renderedScale: 1,
+      tx: 0,
+      ty: 0,
+      rotation: 0,
+      textCache: [],
+      matches: [],
+      matchIdx: -1,
+      query: '',
+      renderTask: null
+    };
+
+    function applyZoomTransform() {
+      const wrap = document.getElementById('pdf-canvas-wrap');
+      if (!wrap) return;
+      wrap.style.transform = `translate3d(${pdfState.tx}px, ${pdfState.ty}px, 0) scale(${pdfState.scale})`;
+      const resetBtn = document.getElementById('pdf-reset-zoom-btn');
+      if (resetBtn) {
+        if (pdfState.scale > 1.05) {
+          resetBtn.textContent = `${Math.round(pdfState.scale * 100)}% ✕`;
+          resetBtn.classList.remove('hidden');
+        } else {
+          resetBtn.classList.add('hidden');
+        }
+      }
+    }
+
+    function resetPDFTransform() {
+      pdfState.scale = 1;
+      pdfState.tx = 0;
+      pdfState.ty = 0;
+      applyZoomTransform();
+      if (pdfState.renderedScale > 1.15) {
+        renderPDFPage(1);
+      }
+    }
+
+    function showSwipeBadge() {
+      const b = document.getElementById('pdf-swipe-badge');
+      if (!b || !pdfState.doc) return;
+      b.textContent = `Página ${pdfState.pageNum} / ${pdfState.doc.numPages}`;
+      b.style.opacity = '1';
+      clearTimeout(b._tm);
+      b._tm = setTimeout(() => { b.style.opacity = '0'; }, 1200);
+    }
+
+    async function openPDF(id) {
+      const item = state.items.find(x => x.id === id);
+      if (!item) return;
+
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.documentElement.style.overflow = 'hidden';
+      document.body.style.overflow = 'hidden';
+
+      if (!history.state || !history.state.pdfViewer) {
+        history.pushState({ pdfViewer: true }, '');
+      }
+
+      document.getElementById('pdf-title').textContent = item.name.replace(/\.pdf$/i, '');
+      document.getElementById('pdf-subtitle').textContent = item.section;
+      document.getElementById('pdf-external-link').href = getPlanPermanentUrl(item);
+
+      const loadingBox = document.getElementById('pdf-loading');
+      loadingBox.className = 'text-center space-y-2 p-6';
+      loadingBox.innerHTML = `
+        <div class="text-3xl animate-spin">⚙️</div>
+        <p id="pdf-loading-txt" class="text-xs text-slate-400">Descargando plano...</p>`;
+      loadingBox.classList.remove('hidden');
+
+      document.getElementById('pdf-canvas-wrap').classList.add('hidden');
+      document.getElementById('pdf-search-input').value = '';
+      document.getElementById('pdf-search-count').classList.add('hidden');
+      document.getElementById('pdf-prev-match').classList.add('hidden');
+      document.getElementById('pdf-next-match').classList.add('hidden');
+
+      pdfState = {
+        doc: null,
+        pageNum: 1,
+        scale: 1,
+        renderedScale: 1,
+        tx: 0,
+        ty: 0,
+        rotation: 0,
+        textCache: [],
+        matches: [],
+        matchIdx: -1,
+        query: '',
+        renderTask: null
+      };
+
+      try {
+        const res = await fetchAppsScript({ fileId: item.id }, 45000);
+        if (res.error || !res.data) throw new Error(res.error || 'No se pudo cargar el archivo');
+
+        const binary = atob(res.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+        const loadingTask = pdfjsLib.getDocument({ data: bytes });
+        pdfState.doc = await loadingTask.promise;
+
+        loadingBox.classList.add('hidden');
+        document.getElementById('pdf-canvas-wrap').classList.remove('hidden');
+
+        await fitAndRenderPDF();
+        showSwipeBadge();
+
+        pdfState.textCache = [];
+        for (let p = 1; p <= pdfState.doc.numPages; p++) {
+          const page = await pdfState.doc.getPage(p);
+          const tc = await page.getTextContent();
+          pdfState.textCache.push({ page: p, items: tc.items });
+        }
+      } catch (err) {
+        loadingBox.className = 'text-center space-y-2 p-6';
+        loadingBox.innerHTML = `
+          <div class="text-3xl">⚠️</div>
+          <p class="text-xs text-rose-400 font-semibold">${err.message}</p>
+          <a href="${getPlanPermanentUrl(item)}" target="_blank" class="inline-block mt-2 px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Abrir en Google Drive ↗</a>`;
+      }
+    }
+
+    async function fitAndRenderPDF() {
+      if (!pdfState.doc) return;
+      pdfState.scale = 1;
+      pdfState.tx = 0;
+      pdfState.ty = 0;
+      applyZoomTransform();
+      await renderPDFPage(1);
+    }
+
+    async function renderPDFPage(targetZoom = 1) {
+      if (!pdfState.doc) return;
+      if (pdfState.renderTask) {
+        try { pdfState.renderTask.cancel(); } catch (e) {}
+      }
+
+      const page = await pdfState.doc.getPage(pdfState.pageNum);
+      const vpBox = document.getElementById('pdf-viewport');
+      const baseVp = page.getViewport({ scale: 1, rotation: pdfState.rotation });
+
+      const availW = Math.max(200, vpBox.clientWidth - 8);
+      const availH = Math.max(200, vpBox.clientHeight - 8);
+      const fitScale = Math.min(availW / baseVp.width, availH / baseVp.height);
+
+      const deviceDpr = Math.min(window.devicePixelRatio || 1, 3);
+      const desiredScale = fitScale * deviceDpr * Math.max(1, targetZoom);
+      const maxCanvasPx = 6500;
+      const finalRenderScale = Math.min(
+        desiredScale,
+        maxCanvasPx / Math.max(baseVp.width, baseVp.height, 1)
+      );
+
+      const cssVp = page.getViewport({ scale: fitScale, rotation: pdfState.rotation });
+      const renderVp = page.getViewport({ scale: finalRenderScale, rotation: pdfState.rotation });
+
+      const canvas = document.getElementById('pdf-canvas');
+      const wrap = document.getElementById('pdf-canvas-wrap');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      canvas.width = Math.floor(renderVp.width);
+      canvas.height = Math.floor(renderVp.height);
+      canvas.style.width = `${Math.floor(cssVp.width)}px`;
+      canvas.style.height = `${Math.floor(cssVp.height)}px`;
+      wrap.style.width = `${Math.floor(cssVp.width)}px`;
+      wrap.style.height = `${Math.floor(cssVp.height)}px`;
+
+      pdfState.renderedScale = targetZoom;
+      syncPageControls();
+
+      const task = page.render({ canvasContext: ctx, viewport: renderVp });
+      pdfState.renderTask = task;
+      try {
+        await task.promise;
+      } catch (e) {
+        if (e && e.name === 'RenderingCancelledException') return;
+      }
+
+      const hlLayer = document.getElementById('pdf-highlight-layer');
+      hlLayer.innerHTML = '';
+      if (pdfState.query) {
+        const pageMatches = pdfState.matches.filter(m => m.page === pdfState.pageNum);
+        pageMatches.forEach(m => {
+          const tx = pdfjsLib.Util.transform(cssVp.transform, m.item.transform);
+          const fontH = Math.hypot(tx[2], tx[3]) || 12;
+          const width = (m.item.width || 30) * fitScale;
+          const box = document.createElement('div');
+          const isCurrent = pdfState.matches[pdfState.matchIdx] === m;
+          box.style.position = 'absolute';
+          box.style.left = `${tx[4] - 2}px`;
+          box.style.top = `${tx[5] - fontH}px`;
+          box.style.width = `${Math.max(18, width + 4)}px`;
+          box.style.height = `${fontH + 4}px`;
+          box.style.borderRadius = '3px';
+          box.style.background = isCurrent ? 'rgba(245, 158, 11, 0.55)' : 'rgba(250, 204, 21, 0.35)';
+          box.style.border = isCurrent ? '2px solid #f59e0b' : '1px solid #eab308';
+          hlLayer.appendChild(box);
+        });
+      }
+    }
+
+    function searchInPDF() {
+      const q = document.getElementById('pdf-search-input').value.trim().toLowerCase();
+      pdfState.query = q;
+      pdfState.matches = [];
+      pdfState.matchIdx = -1;
+
+      const countEl = document.getElementById('pdf-search-count');
+      const prevBtn = document.getElementById('pdf-prev-match');
+      const nextBtn = document.getElementById('pdf-next-match');
+
+      if (!q) {
+        countEl.classList.add('hidden');
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        renderPDFPage(pdfState.scale);
+        return;
+      }
+
+      pdfState.textCache.forEach(pg => {
+        pg.items.forEach(it => {
+          if (it.str && it.str.toLowerCase().includes(q)) {
+            pdfState.matches.push({ page: pg.page, item: it });
+          }
+        });
+      });
+
+      countEl.classList.remove('hidden');
+      if (pdfState.matches.length > 0) {
+        prevBtn.classList.remove('hidden');
+        nextBtn.classList.remove('hidden');
+        pdfState.matchIdx = 0;
+        goToMatch(0);
+      } else {
+        prevBtn.classList.add('hidden');
+        nextBtn.classList.add('hidden');
+        countEl.textContent = '0';
+        renderPDFPage(pdfState.scale);
+      }
+    }
+
+    async function goToMatch(idx) {
+      if (!pdfState.matches.length) return;
+      pdfState.matchIdx = (idx + pdfState.matches.length) % pdfState.matches.length;
+      const target = pdfState.matches[pdfState.matchIdx];
+      document.getElementById('pdf-search-count').textContent = `${pdfState.matchIdx + 1}/${pdfState.matches.length}`;
+      if (pdfState.pageNum !== target.page) {
+        pdfState.pageNum = target.page;
+        await fitAndRenderPDF();
+        showSwipeBadge();
+      } else {
+        await renderPDFPage(pdfState.scale);
+      }
+    }
+
+    function jumpMatch(delta) {
+      goToMatch(pdfState.matchIdx + delta);
+    }
+
+    async function changePDFPage(delta) {
+      if (!pdfState.doc) return;
+      const next = pdfState.pageNum + delta;
+      if (next >= 1 && next <= pdfState.doc.numPages) {
+        pdfState.pageNum = next;
+        await fitAndRenderPDF();
+        showSwipeBadge();
+      }
+    }
+
+    function syncPageControls() {
+      if (!pdfState.doc) return;
+      const total = pdfState.doc.numPages;
+      const slider = document.getElementById('pdf-page-slider');
+      const input = document.getElementById('pdf-page-input');
+      const totalEl = document.getElementById('pdf-total-pages');
+      if (slider) {
+        slider.max = total;
+        slider.value = pdfState.pageNum;
+      }
+      if (input) {
+        input.max = total;
+        input.value = pdfState.pageNum;
+      }
+      if (totalEl) {
+        totalEl.textContent = `/ ${total}`;
+      }
+    }
+
+    function onPageSliderInput(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      const input = document.getElementById('pdf-page-input');
+      if (input) input.value = p;
+      const b = document.getElementById('pdf-swipe-badge');
+      if (b) {
+        b.textContent = `Página ${p} / ${pdfState.doc.numPages}`;
+        b.style.opacity = '1';
+        clearTimeout(b._tm);
+      }
+    }
+
+    async function onPageSliderCommit(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      if (p !== pdfState.pageNum) {
+        pdfState.pageNum = p;
+        await fitAndRenderPDF();
+      }
+      showSwipeBadge();
+    }
+
+    async function jumpToPageInput(val) {
+      if (!pdfState.doc) return;
+      const p = Math.min(pdfState.doc.numPages, Math.max(1, parseInt(val, 10) || 1));
+      pdfState.pageNum = p;
+      syncPageControls();
+      await fitAndRenderPDF();
+      showSwipeBadge();
+    }
+
+    async function rotatePDF() {
+      pdfState.rotation = (pdfState.rotation + 90) % 360;
+      await fitAndRenderPDF();
+    }
+
+    function hidePDFModalDOM() {
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.documentElement.style.overflow = '';
+      document.body.style.overflow = '';
+      window.scrollTo({ left: 0, top: window.scrollY, behavior: 'instant' });
+    }
+
+    function closePDFViaBack() {
+      if (history.state && history.state.pdfViewer) {
+        history.back();
+      } else {
+        hidePDFModalDOM();
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      const modal = document.getElementById('pdf-modal');
+      if (!modal.classList.contains('hidden')) {
+        hidePDFModalDOM();
+      }
     });
+
+    (function initPDFGestures() {
+      const vp = document.getElementById('pdf-viewport');
+      let startX = 0, startY = 0;
+      let startTx = 0, startTy = 0;
+      let isPinching = false;
+      let initialPinchDist = 0, initialScale = 1;
+      let lastTap = 0;
+      let moved = false;
+      let hdTimer = null;
+
+      const scheduleHDRerender = () => {
+        clearTimeout(hdTimer);
+        hdTimer = setTimeout(() => {
+          const targetZoom = pdfState.scale > 1.1 ? Math.min(6, pdfState.scale) : 1;
+          if (Math.abs(targetZoom - pdfState.renderedScale) > 0.25) {
+            renderPDFPage(targetZoom);
+          }
+        }, 120);
+      };
+
+      const getDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+      vp.addEventListener('touchstart', (e) => {
+        if (!pdfState.doc) return;
+        if (e.touches.length === 2) {
+          isPinching = true;
+          moved = true;
+          initialPinchDist = getDist(e.touches[0], e.touches[1]);
+          initialScale = pdfState.scale;
+        } else if (e.touches.length === 1 && !isPinching) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startTx = pdfState.tx;
+          startTy = pdfState.ty;
+          moved = false;
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchmove', (e) => {
+        if (!pdfState.doc) return;
+        e.preventDefault();
+
+        if (e.touches.length === 2 && initialPinchDist > 0) {
+          isPinching = true;
+          const dist = getDist(e.touches[0], e.touches[1]);
+          pdfState.scale = Math.min(6, Math.max(1, initialScale * (dist / initialPinchDist)));
+          applyZoomTransform();
+        } else if (e.touches.length === 1 && !isPinching) {
+          const dx = e.touches[0].clientX - startX;
+          const dy = e.touches[0].clientY - startY;
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) moved = true;
+
+          if (pdfState.scale > 1.02) {
+            pdfState.tx = startTx + dx;
+            pdfState.ty = startTy + dy;
+            applyZoomTransform();
+          }
+        }
+      }, { passive: false });
+
+      vp.addEventListener('touchend', (e) => {
+        if (!pdfState.doc) return;
+
+        if (e.touches.length === 0) {
+          if (isPinching) {
+            isPinching = false;
+            initialPinchDist = 0;
+            if (pdfState.scale <= 1.05) {
+              resetPDFTransform();
+            } else {
+              scheduleHDRerender();
+            }
+            return;
+          }
+
+          const dx = e.changedTouches[0].clientX - startX;
+          const dy = e.changedTouches[0].clientY - startY;
+
+          if (!moved) {
+            const now = Date.now();
+            if (now - lastTap < 280) {
+              if (pdfState.scale > 1.2) {
+                resetPDFTransform();
+              } else {
+                pdfState.scale = 3.2;
+                pdfState.tx = 0;
+                pdfState.ty = 0;
+                applyZoomTransform();
+                scheduleHDRerender();
+              }
+              lastTap = 0;
+              return;
+            }
+            lastTap = now;
+          }
+
+          if (pdfState.scale <= 1.02 && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            changePDFPage(dx < 0 ? 1 : -1);
+          }
+        }
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!document.getElementById('pdf-modal').classList.contains('hidden')) {
+          fitAndRenderPDF();
+        }
+      });
+    })();
+
+    // --- SOPORTE PWA (INSTALACIÓN EN CELULAR) ---
+    (function setupPWA() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#090d16"/><rect x="8" y="8" width="84" height="84" rx="16" fill="none" stroke="#f59e0b" stroke-width="4"/><text x="50" y="62" font-size="44" text-anchor="middle">⚡</text></svg>`;
+      const iconUrl = 'data:image/svg+xml,' + encodeURIComponent(iconSvg);
+      const manifest = {
+        name: 'Planos Técnicos & QR',
+        short_name: 'Planos QR',
+        start_url: location.href,
+        display: 'standalone',
+        background_color: '#090d16',
+        theme_color: '#090d16',
+        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' }]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+      document.head.appendChild(link);
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('install-pwa-btn').classList.remove('hidden');
+      });
+    })();
+
+    async function installPWA() {
+      if (!deferredPrompt) {
+        showToast('Usa el menú de tu navegador → "Agregar a pantalla de inicio"');
+        return;
+      }
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('install-pwa-btn').classList.add('hidden');
+    }
+
+    updateFilterDropdowns();
+    render();
+    syncDrive(true);
   </script>
 </body>
 </html>
