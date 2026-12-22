@@ -1622,4 +1622,238 @@
         });
       }
     }
-// ... existing code ... -->
+
+    function promptInstallApp() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      deferredInstallPrompt.userChoice.finally(() => {
+        deferredInstallPrompt = null;
+        const btn = document.getElementById("installAppBtn");
+        if (btn) btn.classList.add("hidden");
+      });
+    }
+
+    // =========================================================================
+    // 9. EXTRACTOR DE PDF (PLANOS PNG HD + LISTADO EXCEL)
+    // =========================================================================
+    let loadedPdfDoc = null;
+    let pdfSelectedPages = new Set();
+    let pdfExtractedHeaders = [];
+    let pdfExtractedRows = [];
+
+    function openPdfExtractor() {
+      toggleDrawer(false);
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+      document.getElementById("pdfExtractorModal").classList.remove("hidden");
+    }
+
+    function closePdfExtractor() {
+      document.getElementById("pdfExtractorModal").classList.add("hidden");
+    }
+
+    function switchPdfTab(tab) {
+      const pPages = document.getElementById("pdfPanelPages");
+      const pExcel = document.getElementById("pdfPanelExcel");
+      const tPages = document.getElementById("pdfTabPages");
+      const tExcel = document.getElementById("pdfTabExcel");
+      const isPages = tab === "pages";
+      pPages.classList.toggle("hidden", !isPages);
+      pExcel.classList.toggle("hidden", isPages);
+      tPages.className = isPages
+        ? "py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition"
+        : "py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+      tExcel.className = !isPages
+        ? "py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition"
+        : "py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
+    }
+
+    async function handlePdfFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file || !window.pdfjsLib) return;
+      document.getElementById("pdfFileInfo").textContent = `Cargando ${file.name}...`;
+      const buffer = await file.arrayBuffer();
+      loadedPdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+      pdfSelectedPages = new Set();
+      document.getElementById("pdfFileInfo").textContent = `${file.name} (${loadedPdfDoc.numPages} págs.)`;
+      document.getElementById("pdfPagesToolbar").classList.remove("hidden");
+
+      const grid = document.getElementById("pdfPagesGrid");
+      grid.innerHTML = "";
+      for (let p = 1; p <= loadedPdfDoc.numPages; p++) {
+        const page = await loadedPdfDoc.getPage(p);
+        const vp = page.getViewport({ scale: 0.35 });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+
+        const card = document.createElement("label");
+        card.className = "cursor-pointer rounded-lg border border-[#2e3644] bg-[#12161c] p-2 flex flex-col gap-1.5 hover:border-sky-400 transition";
+        card.innerHTML = `<div class="flex items-center justify-between text-[11px] font-mono text-slate-200">
+          <span>Pág. ${p}</span>
+          <input type="checkbox" class="accent-sky-400 pdf-page-chk" data-page="${p}" />
+        </div>`;
+        canvas.className = "w-full h-auto rounded border border-[#2e3644] bg-white";
+        card.appendChild(canvas);
+        card.querySelector("input").addEventListener("change", (e) => {
+          if (e.target.checked) pdfSelectedPages.add(p);
+          else pdfSelectedPages.delete(p);
+          updatePdfSelectionUI();
+        });
+        grid.appendChild(card);
+      }
+      updatePdfSelectionUI();
+    }
+
+    function toggleAllPdfPages(checked) {
+      document.querySelectorAll(".pdf-page-chk").forEach((chk) => {
+        chk.checked = checked;
+        const p = Number(chk.dataset.page);
+        if (checked) pdfSelectedPages.add(p);
+        else pdfSelectedPages.delete(p);
+      });
+      updatePdfSelectionUI();
+    }
+
+    function updatePdfSelectionUI() {
+      const count = pdfSelectedPages.size;
+      document.getElementById("pdfSelectedCount").textContent = `${count} página(s) marcada(s)`;
+      document.getElementById("btnExportSelectedPng").disabled = count === 0;
+      document.getElementById("btnExtractTable").disabled = count === 0;
+    }
+
+    async function exportSelectedPagesToPng() {
+      if (!loadedPdfDoc || pdfSelectedPages.size === 0) return;
+      const scale = Number(document.getElementById("pdfScaleSelect").value) || 3;
+      for (const p of Array.from(pdfSelectedPages).sort((a, b) => a - b)) {
+        const page = await loadedPdfDoc.getPage(p);
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement("canvas");
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+        const a = document.createElement("a");
+        a.download = `plano_pag_${p}.png`;
+        a.href = canvas.toDataURL("image/png");
+        a.click();
+      }
+      showToast(`Exportadas ${pdfSelectedPages.size} lámina(s) PNG.`);
+    }
+
+    async function extractTablesFromSelectedPages() {
+      if (!loadedPdfDoc || pdfSelectedPages.size === 0) return;
+      pdfExtractedRows = [];
+      let maxCols = 0;
+      for (const p of Array.from(pdfSelectedPages).sort((a, b) => a - b)) {
+        const page = await loadedPdfDoc.getPage(p);
+        const textContent = await page.getTextContent();
+        const linesMap = {};
+        textContent.items.forEach((it) => {
+          const y = Math.round(it.transform[5] / 4) * 4;
+          if (!linesMap[y]) linesMap[y] = [];
+          linesMap[y].push({ x: it.transform[4], str: it.str.trim() });
+        });
+        Object.keys(linesMap).map(Number).sort((a, b) => b - a).forEach((y) => {
+          const cols = linesMap[y].sort((a, b) => a.x - b.x).map((c) => c.str).filter(Boolean);
+          if (cols.length > 0) {
+            if (cols.length > maxCols) maxCols = cols.length;
+            pdfExtractedRows.push(cols);
+          }
+        });
+      }
+      pdfExtractedHeaders = Array.from({ length: maxCols }, (_, i) => `Col ${i + 1}`);
+      const chkWrap = document.getElementById("pdfColumnCheckboxes");
+      chkWrap.innerHTML = pdfExtractedHeaders.map((h, i) =>
+        `<label class="px-2 py-1 rounded bg-surface-900 border border-[#2e3644] flex items-center gap-1.5 cursor-pointer">
+          <input type="checkbox" class="accent-emerald-400 pdf-col-chk" data-col="${i}" checked />
+          <span class="font-mono text-[11px]">${h}</span>
+        </label>`
+      ).join("");
+      document.getElementById("pdfTableHead").innerHTML = `<tr>${pdfExtractedHeaders.map(h => `<th class="px-2.5 py-2 border-b border-[#2e3644]">${h}</th>`).join("")}</tr>`;
+      document.getElementById("pdfTableBody").innerHTML = pdfExtractedRows.slice(0, 150).map(r =>
+        `<tr>${pdfExtractedHeaders.map((_, i) => `<td class="px-2.5 py-1.5 whitespace-nowrap">${r[i] || ""}</td>`).join("")}</tr>`
+      ).join("");
+      document.getElementById("btnDownloadXlsx").disabled = pdfExtractedRows.length === 0;
+      switchPdfTab("excel");
+      showToast(`Extraídas ${pdfExtractedRows.length} filas.`);
+    }
+
+    function downloadExtractedExcel() {
+      if (!window.XLSX || pdfExtractedRows.length === 0) return;
+      const selectedCols = Array.from(document.querySelectorAll(".pdf-col-chk"))
+        .filter((c) => c.checked)
+        .map((c) => Number(c.dataset.col));
+      const data = pdfExtractedRows.map((r) => selectedCols.map((i) => r[i] || ""));
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Datos");
+      XLSX.writeFile(wb, "listado_extraido.xlsx");
+    }
+
+    // =========================================================================
+    // 10. INICIALIZACIÓN AL CARGAR LA APP
+    // =========================================================================
+    window.addEventListener("DOMContentLoaded", () => {
+      initPWA();
+      setupPinchZoom();
+      updateCacheCount();
+
+      // Restaurar Base TAG guardada en localStorage
+      try {
+        const savedTags = localStorage.getItem(CACHE_TAGS_KEY);
+        if (savedTags) folderTagDB = JSON.parse(savedTags);
+      } catch {}
+      updateTagDbStatus();
+
+      // Restaurar etiqueta del último plano abierto
+      try {
+        const rawLast = localStorage.getItem(LAST_SHEET_KEY);
+        if (rawLast) {
+          const info = JSON.parse(rawLast);
+          const lbl = document.getElementById("lastOpenedLabel");
+          if (lbl && info.label) lbl.textContent = info.label;
+        }
+      } catch {}
+
+      // Clic en el plano: Shift+clic copia % o modo agregar TAG manual
+      const stage = document.getElementById("sheetStage");
+      if (stage) {
+        stage.addEventListener("click", (e) => {
+          const rect = stage.getBoundingClientRect();
+          const left = Number((((e.clientX - rect.left) / rect.width) * 100).toFixed(1));
+          const top = Number((((e.clientY - rect.top) / rect.height) * 100).toFixed(1));
+          if (e.shiftKey) {
+            copyValue(`${left}%, ${top}%`, "Coordenadas");
+            return;
+          }
+          if (addTagMode) {
+            pendingTagCoords = { left, top };
+            document.getElementById("addTagCoordsLabel").textContent = `Posición: ${left}%, ${top}%`;
+            document.getElementById("addTagInput").value = "";
+            document.getElementById("addTagModal").classList.remove("hidden");
+            document.getElementById("addTagInput").focus();
+          }
+        });
+      }
+
+      // Tecla ESC cierra modales o cancela modo agregar TAG
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeModal();
+          closeAddTagModal();
+          closePdfExtractor();
+          cancelAddTagMode();
+        }
+      });
+
+      // Ajustar zoom al redimensionar pantalla
+      window.addEventListener("resize", applyZoom);
+
+      // Sincronizar automáticamente con Drive al abrir
+      loadFromDrive(false);
+    });
+  </script>
+</body>
+</html>
