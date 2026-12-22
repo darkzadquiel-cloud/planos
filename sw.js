@@ -9,7 +9,6 @@ const PRECACHE_URLS = [
   'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
 ];
 
-// Instalación: guardar app shell y librerías base en caché
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
@@ -24,7 +23,6 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: eliminar versiones antiguas del caché
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -33,7 +31,6 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch: Network-first con respaldo en caché offline (excluye APIs de Google)
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;

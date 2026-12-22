@@ -48,7 +48,6 @@
       touch-action: manipulation;
     }
 
-    /* Fondo blueprint oscuro para la pantalla de inicio */
     .blueprint-bg {
       background-color: #0c1219;
       background-image:
@@ -59,7 +58,6 @@
       background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
     }
 
-    /* Contenedor del plano adaptado a la orientación real */
     .sheet-wrapper {
       aspect-ratio: 2382 / 1684;
       width: 100%;
@@ -78,7 +76,6 @@
       image-rendering: crisp-edges;
     }
 
-    /* Hotspots transparentes sobre el TAG */
     .hotspot {
       position: absolute;
       background: transparent;
@@ -155,9 +152,6 @@
 </head>
 <body class="h-screen w-screen flex flex-col font-sans bg-surface-950 text-slate-200 selection:bg-sky-500/30">
 
-  <!-- =========================================================
-       1. BARRA SUPERIOR (h-12, sticky/shrink-0)
-       ========================================================= -->
   <header class="h-12 w-full bg-[#12161c] border-b border-[#2e3644] px-3 flex items-center justify-between gap-2 shrink-0 sticky top-0 z-30">
     <div class="flex items-center gap-2.5 min-w-0">
       <button onclick="toggleDrawer()" aria-label="Abrir menú" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 border border-[#2e3644] flex items-center justify-center text-slate-200 transition shrink-0">
@@ -210,9 +204,6 @@
 
   <div id="drawerBackdrop" onclick="toggleDrawer(false)" class="hidden fixed inset-0 bg-black/60 z-40"></div>
 
-  <!-- =========================================================
-       2. MENÚ LATERAL DESPLEGABLE IZQUIERDO
-       ========================================================= -->
   <aside id="sideDrawer" class="fixed top-0 left-0 h-full w-72 sm:w-80 bg-[#12161c] border-r border-[#2e3644] z-50 flex flex-col -translate-x-full shadow-2xl">
     <div class="h-12 px-3.5 border-b border-[#2e3644] flex items-center justify-between shrink-0">
       <span class="text-xs font-semibold uppercase tracking-wider text-slate-200">MENÚ · PLANOS INTERACTIVOS</span>
@@ -228,7 +219,6 @@
       </button>
     </div>
 
-    <!-- Panel Planos (100% Drive) -->
     <div id="menuPanelPlanos" class="flex-1 overflow-y-auto p-3 space-y-3">
       <div>
         <div class="flex items-center justify-between px-1.5 mb-1.5">
@@ -241,7 +231,6 @@
       </div>
     </div>
 
-    <!-- Panel Configuración -->
     <div id="menuPanelConfig" class="hidden flex-1 overflow-y-auto p-3 space-y-4">
       <div class="space-y-1.5">
         <div class="text-[10px] font-mono uppercase tracking-wider text-slate-500 px-1">Aplicación (PWA)</div>
@@ -331,9 +320,6 @@
     </div>
   </aside>
 
-  <!-- =========================================================
-       3. PORTADA / PANTALLA DE INICIO (#homeScreen)
-       ========================================================= -->
   <section id="homeScreen" class="flex-1 w-full overflow-y-auto blueprint-bg flex flex-col justify-between relative">
     <svg class="pointer-events-none absolute inset-0 w-full h-full opacity-[0.06]" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#93c5fd" stroke-width="1">
       <rect x="60" y="420" width="260" height="190"/>
@@ -434,9 +420,6 @@
     </footer>
   </section>
 
-  <!-- =========================================================
-       4. VISOR DE PLANOS (#canvasViewport)
-       ========================================================= -->
   <div id="addTagBanner" class="hidden w-full bg-sky-950/90 border-b border-sky-500/40 px-3 py-1.5 flex items-center justify-between gap-2 text-xs text-sky-200 font-mono shrink-0 z-20">
     <span>Modo agregar TAG: haz clic en el plano donde va el componente (ESC cancela)</span>
     <button onclick="cancelAddTagMode()" class="px-2 py-0.5 rounded bg-sky-900/70 hover:bg-sky-800 border border-sky-500/40 text-[11px] font-sans font-medium text-sky-100 transition shrink-0">
@@ -461,7 +444,6 @@
     </div>
   </main>
 
-  <!-- Modal de datos SAP -->
   <div id="sapModal" class="hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="handleBackdropClick(event)">
     <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
       <div class="px-5 py-3.5 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-3">
@@ -480,7 +462,6 @@
     </div>
   </div>
 
-  <!-- Modal para agregar TAG manual -->
   <div id="addTagModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" onclick="if (event.target.id === 'addTagModal') closeAddTagModal()">
     <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-sm shadow-2xl overflow-hidden">
       <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-2">
@@ -502,10 +483,8 @@
     </div>
   </div>
 
-  <!-- Modal Extractor de PDF (Planos PNG HD + Listado Excel) -->
   <div id="pdfExtractorModal" class="hidden fixed inset-0 z-[110] flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm" onclick="if (event.target.id === 'pdfExtractorModal') closePdfExtractor()">
     <div class="modal-animate bg-[#12161c] border border-[#2e3644] rounded-xl w-full max-w-5xl max-h-[94vh] shadow-2xl overflow-hidden flex flex-col">
-      <!-- Cabecera -->
       <div class="px-4 py-3 bg-surface-850 border-b border-[#2e3644] flex items-center justify-between gap-3 shrink-0">
         <div class="min-w-0">
           <h3 class="text-sm sm:text-base font-bold text-white truncate">Extractor de PDF — Planos PNG HD &amp; Listado Excel</h3>
@@ -514,7 +493,6 @@
         <button onclick="closePdfExtractor()" aria-label="Cerrar" class="w-8 h-8 rounded-md bg-surface-800 hover:bg-surface-700 text-slate-300 hover:text-white flex items-center justify-center text-lg leading-none transition shrink-0">&times;</button>
       </div>
 
-      <!-- Barra de carga y opciones -->
       <div class="px-4 py-3 bg-surface-950 border-b border-[#2e3644] flex flex-wrap items-center gap-3 shrink-0">
         <label class="px-3 py-2 rounded-md bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer transition inline-flex items-center gap-2">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -544,7 +522,6 @@
         </div>
       </div>
 
-      <!-- Pestañas internas -->
       <div class="grid grid-cols-2 border-b border-[#2e3644] bg-[#12161c] shrink-0">
         <button id="pdfTabPages" onclick="switchPdfTab('pages')" class="py-2 text-xs font-semibold border-b-2 border-sky-400 text-sky-300 transition">
           1. Páginas del PDF (Planos PNG)
@@ -554,9 +531,7 @@
         </button>
       </div>
 
-      <!-- Contenido -->
       <div class="flex-1 overflow-y-auto p-4 bg-surface-950">
-        <!-- Panel Páginas -->
         <div id="pdfPanelPages" class="space-y-3">
           <div id="pdfPagesToolbar" class="hidden flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400">
             <span id="pdfSelectedCount">0 páginas marcadas</span>
@@ -572,7 +547,6 @@
           </div>
         </div>
 
-        <!-- Panel Excel -->
         <div id="pdfPanelExcel" class="hidden space-y-3">
           <div id="pdfColumnsBox" class="p-3 rounded-lg bg-[#12161c] border border-[#2e3644] space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -599,16 +573,12 @@
     </div>
   </div>
 
-  <!-- Toast -->
   <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-3.5 py-2 rounded-md bg-surface-850 border border-[#2e3644] text-slate-100 text-xs font-mono shadow-xl flex items-center gap-2">
     <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
     <span id="toastText">Listo</span>
   </div>
 
   <script>
-    // =========================================================================
-    // 1. CONFIGURACIÓN, CONSTANTES Y ESTADO GLOBAL
-    // =========================================================================
     const _b = [
       "https://script.google.com/macros/s/",
       "AKfycbxB3ejW6iSBLQQVwb33JIHrC_pRj3jErH5hvNTCzg_K5SrLdGc_vfGlRJ2okG6qFpiddw",
@@ -627,7 +597,6 @@
     const MENU_TAB_ACTIVE = "py-2.5 text-xs font-semibold border-b-2 border-slate-200 text-slate-100 transition";
     const MENU_TAB_IDLE   = "py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition";
 
-    // Sin datos fijos de prueba: el 100% de TAGs y SAP se consulta desde los archivos cargados.
     let drivePlanos = [];
     let folderTagDB = {};
     let currentSheetFolder = "";
@@ -641,9 +610,6 @@
     let deferredInstallPrompt = null;
     const _memImageCache = {};
 
-    // =========================================================================
-    // 2. UTILIDADES DE INTERFAZ (UI)
-    // =========================================================================
     function showToast(message) {
       const toast = document.getElementById("toast");
       const text = document.getElementById("toastText");
@@ -671,9 +637,6 @@
       showToast(`${label}: ${val}`);
     }
 
-    // =========================================================================
-    // 3. NAVEGACIÓN Y MENÚ LATERAL
-    // =========================================================================
     function showHomeScreen() {
       document.getElementById("homeScreen").classList.remove("hidden");
       document.getElementById("canvasViewport").classList.add("hidden");
@@ -743,9 +706,6 @@
       showToast("Selecciona un plano de Drive para abrir.");
     }
 
-    // =========================================================================
-    // 4. VISOR DE PLANOS, ZOOM Y GESTOS TÁCTILES
-    // =========================================================================
     function syncSheetAspectRatio(imgEl) {
       if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
       const stage = document.getElementById("sheetStage");
@@ -845,9 +805,6 @@
       viewport.addEventListener("touchcancel", () => { initialDistance = null; }, { passive: true });
     }
 
-    // =========================================================================
-    // 5. HOTSPOTS, MODAL SAP Y TAG MANUAL
-    // =========================================================================
     function renderHotspots() {
       const container = document.getElementById("hotspotsLayer");
       if (!container) return;
@@ -1040,9 +997,6 @@
       showToast(`Exportado hotspots_${safeName}.json`);
     }
 
-    // =========================================================================
-    // 6. CACHÉ OFFLINE (INDEXEDDB)
-    // =========================================================================
     function openCacheDB() {
       return new Promise((resolve, reject) => {
         const req = indexedDB.open(IDB_NAME, 1);
@@ -1124,9 +1078,6 @@
       }
     }
 
-    // =========================================================================
-    // 7. INTEGRACIÓN GOOGLE DRIVE E IA (GEMINI VISION)
-    // =========================================================================
     function updateTagDbStatus() {
       const el = document.getElementById("tagDbStatusText");
       if (!el) return;
@@ -1149,23 +1100,18 @@
       };
 
       const fKey = String(folder || currentSheetFolder || "").trim();
-      // 1) Buscar en la carpeta exacta del plano
       if (fKey) {
         const hit = findInFolder(fKey);
         if (hit) return hit;
       }
-      // 2) Buscar en carpeta global
       const globalHit = findInFolder("__GLOBAL__");
       if (globalHit) return globalHit;
 
-      // 3) Respaldo: buscar en cualquier carpeta cargada si difiere el nombre de subcarpeta
       for (const k of Object.keys(folderTagDB)) {
         if (k === fKey || k === "__GLOBAL__") continue;
         const anyHit = findInFolder(k);
         if (anyHit) return anyHit;
       }
-
-      // Sin datos fijos en el index: solo se muestran resultados de archivos cargados
       return [];
     }
 
@@ -1226,7 +1172,6 @@
         localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
         updateTagDbStatus();
 
-        // Refrescar hotspots del plano actual si hay uno abierto
         if (currentHotspots.length > 0) {
           currentHotspots = currentHotspots.map((h) => ({
             ...h,
@@ -1304,9 +1249,20 @@
       if (btn) btn.disabled = true;
       if (label) label.textContent = "Sincronizando...";
       try {
-        const res = await fetch(DRIVE_API_URL);
+        const sep = DRIVE_API_URL.includes("?") ? "&" : "?";
+        const res = await fetch(`${DRIVE_API_URL}${sep}_t=${Date.now()}`, {
+          method: "GET",
+          redirect: "follow",
+          cache: "no-store"
+        });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        const rawText = await res.text();
+        let data;
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error("Apps Script devolvió HTML/permisos en vez de JSON.");
+        }
         if (!data.ok) throw new Error(data.error || "Respuesta inválida");
         drivePlanos = Array.isArray(data.planos) ? data.planos : [];
         if (data.tags && typeof data.tags === "object") {
@@ -1314,11 +1270,14 @@
           localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
           updateTagDbStatus();
         }
-        // Si hay archivos .xlsx / .xls en Drive, descargarlos vía proxy base64 y leerlos con SheetJS
         if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
           for (const f of data.tagFilesXlsx) {
             try {
-              const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}`);
+              const xRes = await fetch(`${DRIVE_API_URL}?action=base64&id=${encodeURIComponent(f.id)}`, {
+                method: "GET",
+                redirect: "follow",
+                cache: "no-store"
+              });
               if (!xRes.ok) continue;
               const xData = await xRes.json();
               if (!xData.ok || !xData.dataUrl) continue;
@@ -1372,18 +1331,20 @@
         setConnectionStatus("Drive", "bg-emerald-400");
         if (notify) showToast(`Drive sincronizado: ${drivePlanos.length} plano(s).`);
       } catch (err) {
+        console.error("Error sincronizando con Drive:", err);
+        const errMsg = err && err.message ? err.message : "error de red";
         const cached = localStorage.getItem(CACHE_LIST_KEY);
         if (cached) {
           try {
             drivePlanos = JSON.parse(cached);
             renderDriveTree();
             setConnectionStatus("Offline", "bg-amber-400");
-            if (notify) showToast("Sin conexión: usando planos en caché.");
+            if (notify) showToast(`Offline (${errMsg}): usando caché.`);
             return;
           } catch {}
         }
         setConnectionStatus("Sin conexión", "bg-slate-500");
-        if (notify) showToast("Sin conexión con Drive.");
+        if (notify) showToast(`Error Drive: ${errMsg}`);
       } finally {
         if (btn) btn.disabled = false;
         if (label) label.textContent = "Sincronizar con Drive";
@@ -1551,9 +1512,6 @@
       }
     }
 
-    // =========================================================================
-    // 8. PWA E INICIALIZACIÓN
-    // =========================================================================
     function initPWA() {
       try {
         const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#0c1219"/><rect x="28" y="42" width="136" height="108" rx="28" fill="none" stroke="#00A8E8" stroke-width="12"/><path d="M56 72L132 88L56 102L132 116L56 126" fill="none" stroke="#00A8E8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -1633,9 +1591,6 @@
       });
     }
 
-    // =========================================================================
-    // 9. EXTRACTOR DE PDF (PLANOS PNG HD + LISTADO EXCEL)
-    // =========================================================================
     let loadedPdfDoc = null;
     let pdfSelectedPages = new Set();
     let pdfExtractedHeaders = [];
@@ -1792,22 +1747,17 @@
       XLSX.writeFile(wb, "listado_extraido.xlsx");
     }
 
-    // =========================================================================
-    // 10. INICIALIZACIÓN AL CARGAR LA APP
-    // =========================================================================
     window.addEventListener("DOMContentLoaded", () => {
       initPWA();
       setupPinchZoom();
       updateCacheCount();
 
-      // Restaurar Base TAG guardada en localStorage
       try {
         const savedTags = localStorage.getItem(CACHE_TAGS_KEY);
         if (savedTags) folderTagDB = JSON.parse(savedTags);
       } catch {}
       updateTagDbStatus();
 
-      // Restaurar etiqueta del último plano abierto
       try {
         const rawLast = localStorage.getItem(LAST_SHEET_KEY);
         if (rawLast) {
@@ -1817,7 +1767,6 @@
         }
       } catch {}
 
-      // Clic en el plano: Shift+clic copia % o modo agregar TAG manual
       const stage = document.getElementById("sheetStage");
       if (stage) {
         stage.addEventListener("click", (e) => {
@@ -1838,7 +1787,6 @@
         });
       }
 
-      // Tecla ESC cierra modales o cancela modo agregar TAG
       window.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           closeModal();
@@ -1848,10 +1796,7 @@
         }
       });
 
-      // Ajustar zoom al redimensionar pantalla
       window.addEventListener("resize", applyZoom);
-
-      // Sincronizar automáticamente con Drive al abrir
       loadFromDrive(false);
     });
   </script>
