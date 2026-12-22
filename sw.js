@@ -1,52 +1,37 @@
-const CACHE_NAME = 'planos-sw-v11';
-const STATIC_ASSETS = [
-  './',
-  './index.html'
-];
+const CACHE_NAME = 'planos-qr-v1.3.9';
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
-  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
-      )
-    )
-  );
-  self.clients.claim();
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  const url = req.url || '';
-  // Nunca cachear ni interceptar peticiones a Google Apps Script o Google Drive API
-  if (
-    url.includes('script.google.com') ||
-    url.includes('script.googleusercontent.com') ||
-    url.includes('drive.google.com')
-  ) {
-    return;
-  }
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req))
-  );
+  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
+  if (!isHtml) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cleanUrl = url.origin + url.pathname;
+    try {
+      const fresh = await fetch(new Request(cleanUrl, { cache: 'no-store' }));
+      if (fresh && fresh.ok) {
+        await cache.put(cleanUrl, fresh.clone());
+        return fresh;
+      }
+    } catch (e) {}
+    return (await cache.match(cleanUrl)) || (await cache.match(req)) || Response.error();
+  })());
 });
