@@ -309,6 +309,9 @@
         <button onclick="clearOfflineCache()" class="w-full px-3 py-2 rounded-md bg-surface-950 hover:bg-surface-800 border border-[#2e3644] text-xs text-slate-300 hover:text-white transition text-left">
           Limpiar caché de imágenes
         </button>
+        <button onclick="forceAppUpdate()" class="w-full px-3 py-2 rounded-md bg-sky-600/15 hover:bg-sky-600/25 border border-sky-500/40 text-xs font-semibold text-sky-200 transition text-left">
+          Forzar actualización de app
+        </button>
         <p class="text-[10px] text-slate-500 px-1 leading-relaxed">
           Las imágenes abiertas desde Drive se guardan en IndexedDB para funcionar sin internet o con mala señal.
         </p>
@@ -1265,10 +1268,11 @@
         }
         if (!data.ok) throw new Error(data.error || "Respuesta inválida");
         drivePlanos = Array.isArray(data.planos) ? data.planos : [];
+        const freshTagDB = {};
         if (data.tags && typeof data.tags === "object") {
-          folderTagDB = { ...folderTagDB, ...data.tags };
-          localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
-          updateTagDbStatus();
+          Object.keys(data.tags).forEach((k) => {
+            freshTagDB[k] = data.tags[k];
+          });
         }
         if (Array.isArray(data.tagFilesXlsx) && data.tagFilesXlsx.length > 0 && window.XLSX) {
           for (const f of data.tagFilesXlsx) {
@@ -1286,7 +1290,7 @@
               const ws = wb.Sheets[wb.SheetNames[0]];
               const rows = XLSX.utils.sheet_to_json(ws, { defval: "" });
               const targetFolder = f.subcarpeta || "__GLOBAL__";
-              if (!folderTagDB[targetFolder]) folderTagDB[targetFolder] = {};
+              if (!freshTagDB[targetFolder]) freshTagDB[targetFolder] = {};
 
               const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
               const normKey = (k) => String(k || "").trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -1309,8 +1313,8 @@
                   (headers[2] ? row[headers[2]] : "") || "—"
                 ).trim();
 
-                if (!folderTagDB[targetFolder][tagVal]) folderTagDB[targetFolder][tagVal] = [];
-                folderTagDB[targetFolder][tagVal].push({
+                if (!freshTagDB[targetFolder][tagVal]) freshTagDB[targetFolder][tagVal] = [];
+                freshTagDB[targetFolder][tagVal].push({
                   sam: samVal || "—",
                   ubic: String(norm["UBICACION"] || norm["UBIC"] || norm["BODEGA"] || "Pendiente cruce SAP").trim(),
                   sap: String(norm["SAP"] || norm["MATERIAL SAP"] || norm["MATERIAL_SAP"] || "—").trim(),
@@ -1323,31 +1327,43 @@
               console.warn("Error leyendo .xlsx desde Drive:", f.nombre, e);
             }
           }
-          localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
-          updateTagDbStatus();
         }
+        folderTagDB = freshTagDB;
+        localStorage.setItem(CACHE_TAGS_KEY, JSON.stringify(folderTagDB));
+        updateTagDbStatus();
         localStorage.setItem(CACHE_LIST_KEY, JSON.stringify(drivePlanos));
         renderDriveTree();
         setConnectionStatus("Drive", "bg-emerald-400");
         if (notify) showToast(`Drive sincronizado: ${drivePlanos.length} plano(s).`);
       } catch (err) {
         console.error("Error sincronizando con Drive:", err);
-        const errMsg = err && err.message ? err.message : "error de red";
-        const cached = localStorage.getItem(CACHE_LIST_KEY);
-        if (cached) {
-          try {
-            drivePlanos = JSON.parse(cached);
-            renderDriveTree();
-            setConnectionStatus("Offline", "bg-amber-400");
-            if (notify) showToast(`Offline (${errMsg}): usando caché.`);
-            return;
-          } catch {}
-        }
-        setConnectionStatus("Sin conexión", "bg-slate-500");
-        if (notify) showToast(`Error Drive: ${errMsg}`);
+        setConnectionStatus("Sin conexión", "bg-rose-400");
+        if (notify) showToast("Error Drive: " + (err.message || "sin conexión"));
       } finally {
         if (btn) btn.disabled = false;
         if (label) label.textContent = "Sincronizar con Drive";
+      }
+    }
+
+    async function forceAppUpdate() {
+      try {
+        showToast("Actualizando app...");
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        localStorage.removeItem(CACHE_LIST_KEY);
+        localStorage.removeItem(CACHE_TAGS_KEY);
+        const url = new URL(window.location.href);
+        url.searchParams.set("v", Date.now().toString());
+        window.location.replace(url.toString());
+      } catch (e) {
+        console.error(e);
+        window.location.reload();
       }
     }
 

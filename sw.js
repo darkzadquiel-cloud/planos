@@ -1,69 +1,52 @@
-const CACHE_NAME = 'planos-sw-v9';
-const PRECACHE_URLS = [
+const CACHE_NAME = 'planos-sw-v10';
+const STATIC_ASSETS = [
   './',
-  './index.html',
-  'https://cdn.tailwindcss.com',
-  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
-  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+  './index.html'
 ];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(
-        PRECACHE_URLS.map((url) =>
-          cache.add(new Request(url, { mode: url.startsWith('http') ? 'no-cors' : 'same-origin' }))
-            .catch(() => {})
-        )
-      );
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {})
   );
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    )
   );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
-  const url = req.url;
-  if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) {
+  const url = req.url || '';
+  // Nunca cachear ni interceptar peticiones a Google Apps Script o Google Drive API
+  if (
+    url.includes('script.google.com') ||
+    url.includes('script.googleusercontent.com') ||
+    url.includes('drive.google.com')
+  ) {
     return;
   }
 
-  const isHtmlNav =
-    req.mode === 'navigate' ||
-    url.endsWith('/') ||
-    url.endsWith('/index.html');
-
-  const networkReq = isHtmlNav
-    ? new Request(req, { cache: 'no-cache' })
-    : req;
-
   event.respondWith(
-    fetch(networkReq)
+    fetch(req)
       .then((res) => {
-        if (res && (res.status === 200 || res.type === 'opaque')) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
         }
         return res;
       })
-      .catch(() =>
-        caches.match(req).then((cached) => {
-          if (cached) return cached;
-          if (req.mode === 'navigate') return caches.match('./index.html');
-          return new Response('Sin conexión', { status: 503, statusText: 'Offline' });
-        })
-      )
+      .catch(() => caches.match(req))
   );
 });
